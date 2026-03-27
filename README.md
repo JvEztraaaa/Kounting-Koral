@@ -1,50 +1,131 @@
-# Welcome to your Expo app 👋
+# 🐚 Kounting Koral
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A personal work tracking and earnings calculator app built with React Native (Expo). Track daily shifts, calculate earnings automatically, and convert between USD and PHP.
 
-## Get started
+## ✨ Features
 
-1. Install dependencies
+- **📅 Shift Tracking** - Log your daily work shifts with date and time
+- **⏰ Time Calculation** - Automatically calculates total hours worked
+- **💵 Earnings Calculator** - Computes earnings based on hourly rate
+- **🔄 Currency Conversion** - Converts USD to PHP with adjustable rate
+- **📝 Notes** - Add notes to each shift
+- **📊 Summary Views** - Weekly and monthly earnings summaries
+- **✏️ Edit/Delete** - Modify or remove existing shifts
+- **💾 Data Persistence** - All data saved locally with AsyncStorage
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- Node.js (v16 or newer)
+- npm or yarn
+- Expo CLI (`npm install -g expo-cli`)
+- Expo Go app on your mobile device (for testing)
+
+### Installation
+
+1. **Clone or navigate to the project:**
+
+   ```bash
+   cd Kounting-Koral
+   ```
+
+2. **Install dependencies:**
 
    ```bash
    npm install
    ```
 
-2. Start the app
+3. **Start the development server:**
 
    ```bash
    npx expo start
    ```
 
-In the output, you'll find options to open the app in a
+4. **Run the app:**
+   - Scan the QR code with Expo Go (Android) or Camera app (iOS)
+   - Press `a` for Android emulator
+   - Press `i` for iOS simulator
+   - Press `w` for web browser
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## 📱 How to Use
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+### Adding a Shift
 
-## Get a fresh project
+1. Tap the **"➕ Kount Koral"** button at the bottom
+2. Select the date using the date picker
+3. Set start and end times
+4. Enter your hourly rate (USD)
+5. Adjust the conversion rate if needed
+6. Add optional notes
+7. Tap **Save**
 
-When you're ready, run:
+### Viewing Earnings
 
-```bash
-npm run reset-project
+- See weekly and monthly summaries at the top
+- Each shift card shows:
+  - Date and day of week
+  - Time range and total hours
+  - Earnings in USD and PHP
+  - Calculation breakdown
+  - Notes (if any)
+
+### Editing/Deleting
+
+- Tap the **pencil icon** to edit a shift
+- Tap the **trash icon** to delete a shift
+
+### Settings
+
+- Navigate to the Settings tab
+- Set default hourly rate for new shifts
+- Adjust USD to PHP conversion rate
+- Clear all data if needed
+
+## 📁 Project Structure
+
+```
+Kounting-Koral/
+├── app/
+│   ├── (tabs)/
+│   │   ├── index.tsx       # Home screen (shifts list)
+│   │   ├── explore.tsx     # Settings screen
+│   │   └── _layout.tsx     # Tab navigation
+│   └── _layout.tsx         # Root layout
+├── components/
+│   ├── ShiftCard.js        # Individual shift display
+│   ├── SummaryCard.js      # Weekly/monthly summary
+│   ├── AddShiftModal.js    # Create/edit shift form
+│   ├── FloatingActionButton.js
+│   └── EmptyState.js       # Empty list placeholder
+├── storage/
+│   └── shiftStorage.js     # AsyncStorage operations
+├── utils/
+│   ├── calculations.js     # Earnings & currency calculations
+│   └── dateHelpers.js      # Date formatting utilities
+└── screens/
+    └── HomeScreen.js       # Alternative home screen
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## 🛠️ Tech Stack
 
-## Learn more
+- **React Native** (Expo)
+- **Expo Router** - File-based navigation
+- **AsyncStorage** - Local data persistence
+- **DateTimePicker** - Native date/time selection
+- **Ionicons** - Icon library
 
-To learn more about developing your project with Expo, look at the following resources:
+## 📝 Default Values
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+- **Hourly Rate:** $15/hour
+- **Conversion Rate:** 1 USD = 43 PHP
 
-## Join the community
+These can be changed in Settings.
 
-Join our community of developers creating universal apps.
+## 🤝 Contributing
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Feel free to fork and improve this app!
+
+## 📄 License
+
+MIT License - feel free to use for personal or commercial projects.
