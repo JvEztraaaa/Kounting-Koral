@@ -29,7 +29,7 @@ const SummaryCard = ({ title, summary, icon, color }) => {
           <Text style={[styles.statValue, styles.earningsValue]}>
             {formatCurrency(summary.totalEarningsUSD)}
           </Text>
-          <Text style={styles.statLabel}>USD</Text>
+          <Text style={styles.statLabel}>CAD</Text>
         </View>
       </View>
 

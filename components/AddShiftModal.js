@@ -335,9 +335,9 @@ const AddShiftModal = ({
 
           {/* Rate Section */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>💵 Hourly Rate (USD)</Text>
+            <Text style={styles.sectionTitle}>💵 Hourly Rate (CAD)</Text>
             <View style={styles.inputContainer}>
-              <Text style={styles.currencySymbol}>$</Text>
+              <Text style={styles.currencySymbol}>C$</Text>
               <TextInput
                 style={styles.rateInput}
                 value={hourlyRate}
@@ -354,7 +354,7 @@ const AddShiftModal = ({
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>🔄 Conversion Rate</Text>
             <View style={styles.conversionContainer}>
-              <Text style={styles.conversionText}>1 USD = </Text>
+              <Text style={styles.conversionText}>1 CAD = </Text>
               <TextInput
                 style={styles.conversionInput}
                 value={conversionRate}
@@ -372,9 +372,9 @@ const AddShiftModal = ({
             <Text style={styles.previewTitle}>Earnings Preview</Text>
             <View style={styles.previewRow}>
               <View style={styles.previewItem}>
-                <Text style={styles.previewLabel}>USD</Text>
+                <Text style={styles.previewLabel}>CAD</Text>
                 <Text style={styles.previewValueUSD}>
-                  ${earningsUSD.toFixed(2)}
+                  C${earningsUSD.toFixed(2)}
                 </Text>
               </View>
               <Ionicons name="arrow-forward" size={20} color="#A0A0A0" />
@@ -389,7 +389,7 @@ const AddShiftModal = ({
               </View>
             </View>
             <Text style={styles.formulaText}>
-              ${hourlyRate || 0} × {totalHours} hours = $
+              C${hourlyRate || 0} × {totalHours} hours = C$
               {earningsUSD.toFixed(2)}
             </Text>
           </View>

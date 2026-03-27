@@ -6,7 +6,7 @@ const SETTINGS_KEY = "@kounting_koral_settings";
 // Default settings
 const DEFAULT_SETTINGS = {
   defaultHourlyRate: 15,
-  conversionRate: 43, // 1 USD = 43 PHP
+  conversionRate: 43, // 1 CAD = 43 PHP
   workPresets: [],
 };
 

@@ -61,10 +61,10 @@ const ShiftCard = ({ shift, onEdit, onDelete }) => {
           </Text>
         </View>
 
-        {/* USD Earnings */}
+        {/* CAD Earnings */}
         <View style={styles.earningsRow}>
           <View style={styles.earningsItem}>
-            <Text style={styles.currencyLabel}>USD</Text>
+            <Text style={styles.currencyLabel}>CAD</Text>
             <Text style={styles.earningsAmount}>
               {formatCurrency(shift.earningsUSD)}
             </Text>
@@ -86,7 +86,7 @@ const ShiftCard = ({ shift, onEdit, onDelete }) => {
 
         {/* Conversion rate */}
         <Text style={styles.rateText}>
-          @ 1 USD = {shift.conversionRate} PHP
+          @ 1 CAD = {shift.conversionRate} PHP
         </Text>
       </View>
 

@@ -22,16 +22,16 @@ export const calculateHours = (startTime, endTime) => {
 /**
  * Calculate earnings
  * @param {number} hours - Total hours worked
- * @param {number} hourlyRate - Hourly rate in USD
- * @returns {number} Total earnings in USD
+ * @param {number} hourlyRate - Hourly rate in CAD
+ * @returns {number} Total earnings in CAD
  */
 export const calculateEarnings = (hours, hourlyRate) => {
   return Math.round(hours * hourlyRate * 100) / 100;
 };
 
 /**
- * Convert USD to PHP
- * @param {number} usd - Amount in USD
+ * Convert CAD to PHP
+ * @param {number} usd - Amount in CAD
  * @param {number} rate - Conversion rate (default 43)
  * @returns {number} Amount in PHP
  */
@@ -42,10 +42,10 @@ export const convertToPhp = (usd, rate = 43) => {
 /**
  * Format currency
  * @param {number} amount - Amount to format
- * @param {string} currency - Currency symbol (default '$')
+ * @param {string} currency - Currency symbol (default 'C$')
  * @returns {string} Formatted currency string
  */
-export const formatCurrency = (amount, currency = "$") => {
+export const formatCurrency = (amount, currency = "C$") => {
   return `${currency}${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 

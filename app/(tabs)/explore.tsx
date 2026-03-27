@@ -140,13 +140,13 @@ export default function SettingsScreen() {
               size={22}
               color="#D69E2E"
             />
-            <Text style={styles.sectionTitle}>USD to PHP Conversion Rate</Text>
+            <Text style={styles.sectionTitle}>CAD to PHP Conversion Rate</Text>
           </View>
           <Text style={styles.sectionDesc}>
             Set the exchange rate for currency conversion.
           </Text>
           <View style={styles.conversionContainer}>
-            <Text style={styles.conversionLabel}>1 USD = </Text>
+            <Text style={styles.conversionLabel}>1 CAD = </Text>
             <TextInput
               style={styles.conversionInput}
               value={conversionRate}
@@ -224,7 +224,7 @@ export default function SettingsScreen() {
           <Text style={styles.aboutTitle}>About Kounting Koral</Text>
           <Text style={styles.aboutText}>
             Track your work shifts, calculate earnings automatically, and
-            convert between USD and PHP instantly.
+            convert between CAD and PHP instantly.
           </Text>
           <View style={styles.featureList}>
             <View style={styles.featureItem}>
@@ -237,7 +237,7 @@ export default function SettingsScreen() {
             </View>
             <View style={styles.featureItem}>
               <Ionicons name="checkmark-circle" size={18} color="#4ECDC4" />
-              <Text style={styles.featureText}>USD to PHP conversion</Text>
+              <Text style={styles.featureText}>CAD to PHP conversion</Text>
             </View>
             <View style={styles.featureItem}>
               <Ionicons name="checkmark-circle" size={18} color="#4ECDC4" />

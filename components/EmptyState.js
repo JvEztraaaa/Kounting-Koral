@@ -25,7 +25,7 @@ const EmptyState = () => {
         </View>
         <View style={styles.featureItem}>
           <Ionicons name="checkmark-circle" size={20} color="#4ECDC4" />
-          <Text style={styles.featureText}>Convert USD to PHP instantly</Text>
+          <Text style={styles.featureText}>Convert CAD to PHP instantly</Text>
         </View>
       </View>
     </View>
