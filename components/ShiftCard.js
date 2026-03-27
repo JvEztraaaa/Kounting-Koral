@@ -1,11 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { formatCurrency } from "../utils/calculations";
-import {
-  formatDateWithDay,
-  formatHours,
-  formatTimeRange,
-} from "../utils/dateHelpers";
+import { formatDate, formatHours, formatTimeRange } from "../utils/dateHelpers";
 
 const ShiftCard = ({ shift, onEdit, onDelete }) => {
   const handleDelete = () => {
@@ -21,11 +17,16 @@ const ShiftCard = ({ shift, onEdit, onDelete }) => {
 
   return (
     <View style={styles.card}>
-      {/* Header with date and actions */}
+      {/* Header with work title, date, and actions */}
       <View style={styles.header}>
-        <View style={styles.dateContainer}>
-          <Ionicons name="calendar-outline" size={18} color="#FF6B6B" />
-          <Text style={styles.dateText}>{formatDateWithDay(shift.date)}</Text>
+        <View style={styles.titleContainer}>
+          <Text style={styles.workTitle}>
+            Work: {shift.workName || "Not set"}
+          </Text>
+          <View style={styles.dateContainer}>
+            <Ionicons name="calendar-outline" size={16} color="#FF6B6B" />
+            <Text style={styles.dateText}>{formatDate(shift.date)}</Text>
+          </View>
         </View>
         <View style={styles.actions}>
           <TouchableOpacity
@@ -119,19 +120,28 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
     marginBottom: 12,
+  },
+  titleContainer: {
+    flex: 1,
+    paddingRight: 10,
+  },
+  workTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#1F2937",
+    marginBottom: 6,
   },
   dateContainer: {
     flexDirection: "row",
     alignItems: "center",
-    flex: 1,
   },
   dateText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#2D3436",
-    marginLeft: 8,
+    fontSize: 13,
+    fontWeight: "500",
+    color: "#6B7280",
+    marginLeft: 6,
   },
   actions: {
     flexDirection: "row",

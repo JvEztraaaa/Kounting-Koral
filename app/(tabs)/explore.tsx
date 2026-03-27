@@ -19,6 +19,8 @@ import {
 export default function SettingsScreen() {
   const [defaultRate, setDefaultRate] = useState("15");
   const [conversionRate, setConversionRate] = useState("43");
+  const [workPresets, setWorkPresets] = useState<string[]>([]);
+  const [newWorkPreset, setNewWorkPreset] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -29,6 +31,35 @@ export default function SettingsScreen() {
     const settings = await getSettings();
     setDefaultRate(settings.defaultHourlyRate.toString());
     setConversionRate(settings.conversionRate.toString());
+    setWorkPresets(
+      Array.isArray(settings.workPresets) ? settings.workPresets : [],
+    );
+  };
+
+  const handleAddWorkPreset = () => {
+    const trimmedPreset = newWorkPreset.trim();
+
+    if (!trimmedPreset) {
+      return;
+    }
+
+    const alreadyExists = workPresets.some(
+      (preset) => preset.toLowerCase() === trimmedPreset.toLowerCase(),
+    );
+
+    if (alreadyExists) {
+      Alert.alert("Already Added", "This work preset already exists.");
+      return;
+    }
+
+    setWorkPresets((prev) => [...prev, trimmedPreset]);
+    setNewWorkPreset("");
+  };
+
+  const handleRemoveWorkPreset = (presetToRemove: string) => {
+    setWorkPresets((prev) =>
+      prev.filter((preset) => preset !== presetToRemove),
+    );
   };
 
   const handleSave = async () => {
@@ -36,6 +67,7 @@ export default function SettingsScreen() {
     const success = await saveSettings({
       defaultHourlyRate: parseFloat(defaultRate) || 15,
       conversionRate: parseFloat(conversionRate) || 43,
+      workPresets,
     });
     setIsSaving(false);
 
@@ -59,6 +91,8 @@ export default function SettingsScreen() {
             await clearAllData();
             setDefaultRate("15");
             setConversionRate("43");
+            setWorkPresets([]);
+            setNewWorkPreset("");
             Alert.alert("Cleared", "All data has been deleted.");
           },
         },
@@ -123,6 +157,54 @@ export default function SettingsScreen() {
             />
             <Text style={styles.conversionLabel}> PHP</Text>
           </View>
+        </View>
+
+        {/* Work Presets */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Ionicons name="briefcase-outline" size={22} color="#2B6CB0" />
+            <Text style={styles.sectionTitle}>Work Presets</Text>
+          </View>
+          <Text style={styles.sectionDesc}>
+            Add common workplaces so you can select them quickly when creating
+            shifts.
+          </Text>
+
+          <View style={styles.presetInputRow}>
+            <TextInput
+              style={styles.presetInput}
+              value={newWorkPreset}
+              onChangeText={setNewWorkPreset}
+              placeholder="e.g. Coral Cafe"
+              placeholderTextColor="#A0AEC0"
+              returnKeyType="done"
+              onSubmitEditing={handleAddWorkPreset}
+            />
+            <TouchableOpacity
+              style={styles.addPresetButton}
+              onPress={handleAddWorkPreset}
+            >
+              <Ionicons name="add" size={20} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+
+          {workPresets.length > 0 ? (
+            <View style={styles.presetList}>
+              {workPresets.map((preset) => (
+                <View key={preset} style={styles.presetChip}>
+                  <Text style={styles.presetChipText}>{preset}</Text>
+                  <TouchableOpacity
+                    onPress={() => handleRemoveWorkPreset(preset)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Ionicons name="close-circle" size={18} color="#E53E3E" />
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text style={styles.emptyPresetText}>No presets yet.</Text>
+          )}
         </View>
 
         {/* Save Button */}
@@ -286,6 +368,53 @@ const styles = StyleSheet.create({
     textAlign: "center",
     backgroundColor: "#FFFFFF",
     borderRadius: 8,
+  },
+  presetInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  presetInput: {
+    flex: 1,
+    backgroundColor: "#F7FAFC",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    color: "#2D3436",
+  },
+  addPresetButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#2B6CB0",
+  },
+  presetList: {
+    marginTop: 12,
+    gap: 8,
+  },
+  presetChip: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "#BEE3F8",
+    backgroundColor: "#EBF8FF",
+    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+  },
+  presetChipText: {
+    fontSize: 14,
+    color: "#2C5282",
+    fontWeight: "600",
+  },
+  emptyPresetText: {
+    marginTop: 10,
+    fontSize: 13,
+    color: "#A0AEC0",
   },
   saveButton: {
     flexDirection: "row",

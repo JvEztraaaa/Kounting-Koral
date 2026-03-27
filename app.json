@@ -18,7 +18,8 @@
         "monochromeImage": "./assets/images/kounting-koral-logo.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.jveztraaaa.KountingKoral"
     },
     "web": {
       "output": "static",
@@ -43,6 +44,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "84988ba4-a47e-4d14-838a-170cd0c9dd36"
+      }
+    },
+    "owner": "jveztraaaa"
   }
 }

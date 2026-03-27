@@ -37,6 +37,7 @@ const AddShiftModal = ({
   const [endTime, setEndTime] = useState(new Date());
   const [hourlyRate, setHourlyRate] = useState("15");
   const [conversionRate, setConversionRate] = useState("43");
+  const [workName, setWorkName] = useState("");
   const [notes, setNotes] = useState("");
 
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -67,6 +68,7 @@ const AddShiftModal = ({
         setEndTime(new Date(editingShift.endTime));
         setHourlyRate(editingShift.hourlyRate.toString());
         setConversionRate(editingShift.conversionRate.toString());
+        setWorkName(editingShift.workName || "");
         setNotes(editingShift.notes || "");
       } else {
         // New shift - reset to defaults
@@ -85,6 +87,7 @@ const AddShiftModal = ({
 
         setHourlyRate(settings?.defaultHourlyRate?.toString() || "15");
         setConversionRate(settings?.conversionRate?.toString() || "43");
+        setWorkName("");
         setNotes("");
       }
     }
@@ -102,7 +105,14 @@ const AddShiftModal = ({
       return;
     }
 
+    const trimmedWorkName = workName.trim();
+    if (!trimmedWorkName) {
+      Alert.alert("Missing Work", "Please enter or select where you worked.");
+      return;
+    }
+
     const shiftData = {
+      workName: trimmedWorkName,
       date: date.toISOString(),
       startTime: combineDateAndTime(date, startTime).toISOString(),
       endTime: combineDateAndTime(date, endTime).toISOString(),
@@ -192,6 +202,48 @@ const AddShiftModal = ({
         </View>
 
         <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+          {/* Work Section */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>💼 Work</Text>
+
+            {Array.isArray(settings?.workPresets) &&
+              settings.workPresets.length > 0 && (
+                <View style={styles.presetRow}>
+                  {settings.workPresets.map((preset) => {
+                    const isSelected =
+                      workName.trim().toLowerCase() === preset.toLowerCase();
+                    return (
+                      <TouchableOpacity
+                        key={preset}
+                        style={[
+                          styles.presetButton,
+                          isSelected && styles.presetButtonActive,
+                        ]}
+                        onPress={() => setWorkName(preset)}
+                      >
+                        <Text
+                          style={[
+                            styles.presetButtonText,
+                            isSelected && styles.presetButtonTextActive,
+                          ]}
+                        >
+                          {preset}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+
+            <TextInput
+              style={styles.workInput}
+              value={workName}
+              onChangeText={setWorkName}
+              placeholder="Type workplace name"
+              placeholderTextColor="#A0AEC0"
+            />
+          </View>
+
           {/* Date Section */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>📅 Date</Text>
@@ -590,6 +642,39 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: "#2D3436",
     minHeight: 80,
+  },
+  presetRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginBottom: 12,
+  },
+  presetButton: {
+    borderWidth: 1,
+    borderColor: "#BEE3F8",
+    backgroundColor: "#EBF8FF",
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  presetButtonActive: {
+    borderColor: "#2B6CB0",
+    backgroundColor: "#2B6CB0",
+  },
+  presetButtonText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#2C5282",
+  },
+  presetButtonTextActive: {
+    color: "#FFFFFF",
+  },
+  workInput: {
+    backgroundColor: "#F7FAFC",
+    borderRadius: 12,
+    padding: 14,
+    fontSize: 15,
+    color: "#2D3436",
   },
   bottomSpacing: {
     height: 40,

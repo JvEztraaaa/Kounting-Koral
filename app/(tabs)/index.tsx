@@ -34,6 +34,7 @@ type Shift = {
   earningsUSD: number;
   earningsPHP: number;
   conversionRate: number;
+  workName?: string;
   notes?: string;
 };
 
@@ -286,6 +287,9 @@ export default function HomeScreen() {
                   <View style={styles.gridContainer}>
                     {monthGroup.shifts.map((shift) => (
                       <View key={shift.id} style={styles.gridCard}>
+                        <Text style={styles.gridWorkName} numberOfLines={1}>
+                          {shift.workName || "Work not set"}
+                        </Text>
                         <Text style={styles.gridDate}>
                           {new Date(shift.date).toLocaleDateString("en-US", {
                             month: "short",
@@ -453,6 +457,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "#718096",
     marginBottom: 6,
+  },
+  gridWorkName: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#1F2937",
+    marginBottom: 4,
   },
   gridHours: {
     fontSize: 20,
