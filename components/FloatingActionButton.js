@@ -1,17 +1,18 @@
 import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity } from "react-native";
 
-const FloatingActionButton = ({ onPress, label = "Kount Koral" }) => {
+const LAVENDER = "#967BB6";
+
+const FloatingActionButton = ({ onPress }) => {
   return (
     <TouchableOpacity
       style={styles.button}
       onPress={onPress}
       activeOpacity={0.8}
+      accessibilityRole="button"
+      accessibilityLabel="Add shift"
     >
-      <View style={styles.content}>
-        <Ionicons name="add-circle" size={24} color="#FFFFFF" />
-        <Text style={styles.label}>{label}</Text>
-      </View>
+      <Ionicons name="add" size={28} color="#FFFFFF" />
     </TouchableOpacity>
   );
 };
@@ -19,30 +20,19 @@ const FloatingActionButton = ({ onPress, label = "Kount Koral" }) => {
 const styles = StyleSheet.create({
   button: {
     position: "absolute",
-    bottom: 24,
+    bottom: 18,
     right: 20,
-    left: 20,
-    backgroundColor: "#FF6B6B",
-    borderRadius: 28,
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    shadowColor: "#FF6B6B",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  content: {
-    flexDirection: "row",
+    width: 62,
+    height: 62,
+    backgroundColor: LAVENDER,
+    borderRadius: 31,
     alignItems: "center",
     justifyContent: "center",
-  },
-  label: {
-    color: "#FFFFFF",
-    fontSize: 18,
-    fontWeight: "700",
-    marginLeft: 8,
-    letterSpacing: 0.5,
+    shadowColor: LAVENDER,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    elevation: 8,
   },
 });
 

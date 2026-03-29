@@ -1,20 +1,30 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { useEffect, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
+import React, { useCallback, useState } from "react";
 import {
-  Alert,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    Alert,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import {
-  clearAllData,
-  getSettings,
-  saveSettings,
+    clearAllData,
+    getSettings,
+    saveSettings,
 } from "../../storage/shiftStorage";
+
+const colors = {
+  bg: "#F4F6F8",
+  card: "#FFFFFF",
+  ink: "#25324A",
+  subtext: "#6A758B",
+  border: "#E3E8EF",
+  accent: "#967BB6",
+};
 
 export default function SettingsScreen() {
   const [defaultRate, setDefaultRate] = useState("15");
@@ -23,22 +33,31 @@ export default function SettingsScreen() {
   const [newWorkPreset, setNewWorkPreset] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
-    loadSettings();
-  }, []);
-
-  const loadSettings = async () => {
+  const loadSettings = useCallback(async () => {
     const settings = await getSettings();
     setDefaultRate(settings.defaultHourlyRate.toString());
     setConversionRate(settings.conversionRate.toString());
     setWorkPresets(
       Array.isArray(settings.workPresets) ? settings.workPresets : [],
     );
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadSettings();
+    }, [loadSettings]),
+  );
+
+  const persistPresetList = async (nextPresetList: string[]) => {
+    await saveSettings({
+      defaultHourlyRate: parseFloat(defaultRate) || 15,
+      conversionRate: parseFloat(conversionRate) || 43,
+      workPresets: nextPresetList,
+    });
   };
 
-  const handleAddWorkPreset = () => {
+  const handleAddWorkPreset = async () => {
     const trimmedPreset = newWorkPreset.trim();
-
     if (!trimmedPreset) {
       return;
     }
@@ -48,18 +67,22 @@ export default function SettingsScreen() {
     );
 
     if (alreadyExists) {
-      Alert.alert("Already Added", "This work preset already exists.");
+      Alert.alert("Already exists", "This work preset is already listed.");
       return;
     }
 
-    setWorkPresets((prev) => [...prev, trimmedPreset]);
+    const nextPresets = [...workPresets, trimmedPreset];
+    setWorkPresets(nextPresets);
     setNewWorkPreset("");
+    await persistPresetList(nextPresets);
   };
 
-  const handleRemoveWorkPreset = (presetToRemove: string) => {
-    setWorkPresets((prev) =>
-      prev.filter((preset) => preset !== presetToRemove),
+  const handleRemoveWorkPreset = async (presetToRemove: string) => {
+    const nextPresets = workPresets.filter(
+      (preset) => preset !== presetToRemove,
     );
+    setWorkPresets(nextPresets);
+    await persistPresetList(nextPresets);
   };
 
   const handleSave = async () => {
@@ -72,16 +95,17 @@ export default function SettingsScreen() {
     setIsSaving(false);
 
     if (success) {
-      Alert.alert("Saved", "Settings have been saved successfully.");
-    } else {
-      Alert.alert("Error", "Failed to save settings.");
+      Alert.alert("Saved", "Settings updated successfully.");
+      return;
     }
+
+    Alert.alert("Error", "Could not save your settings.");
   };
 
   const handleClearData = () => {
     Alert.alert(
-      "Clear All Data",
-      "Are you sure you want to delete all shifts and settings? This cannot be undone.",
+      "Clear all data",
+      "Delete all saved shifts and settings? This cannot be undone.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -93,7 +117,7 @@ export default function SettingsScreen() {
             setConversionRate("43");
             setWorkPresets([]);
             setNewWorkPreset("");
-            Alert.alert("Cleared", "All data has been deleted.");
+            Alert.alert("Done", "All app data has been removed.");
           },
         },
       ],
@@ -101,168 +125,119 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Header */}
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <View style={styles.header}>
-        <Text style={styles.title}>⚙️ Settings</Text>
-        <Text style={styles.subtitle}>Configure your defaults</Text>
+        <Text style={styles.title}>Settings</Text>
+        <Text style={styles.subtitle}>
+          Set your defaults and quick work presets
+        </Text>
       </View>
 
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Default Hourly Rate */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Ionicons name="cash-outline" size={22} color="#2F855A" />
-            <Text style={styles.sectionTitle}>Default Hourly Rate</Text>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <View style={styles.card}>
+          <View style={styles.cardTitleRow}>
+            <Ionicons name="cash-outline" size={18} color={colors.accent} />
+            <Text style={styles.cardTitle}>Default Hourly Rate (CAD)</Text>
           </View>
-          <Text style={styles.sectionDesc}>
-            This rate will be pre-filled when you create new shifts.
-          </Text>
-          <View style={styles.inputContainer}>
-            <Text style={styles.currencySymbol}>$</Text>
-            <TextInput
-              style={styles.input}
-              value={defaultRate}
-              onChangeText={setDefaultRate}
-              keyboardType="decimal-pad"
-              placeholder="15.00"
-              placeholderTextColor="#A0AEC0"
-            />
-            <Text style={styles.inputSuffix}>/hour</Text>
-          </View>
+          <TextInput
+            style={styles.input}
+            value={defaultRate}
+            onChangeText={setDefaultRate}
+            keyboardType="decimal-pad"
+            placeholder="15"
+            placeholderTextColor="#94A0B3"
+            accessibilityLabel="Default hourly rate"
+          />
         </View>
 
-        {/* Conversion Rate */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
+        <View style={styles.card}>
+          <View style={styles.cardTitleRow}>
             <Ionicons
               name="swap-horizontal-outline"
-              size={22}
-              color="#D69E2E"
+              size={18}
+              color={colors.accent}
             />
-            <Text style={styles.sectionTitle}>CAD to PHP Conversion Rate</Text>
+            <Text style={styles.cardTitle}>CAD to PHP Conversion</Text>
           </View>
-          <Text style={styles.sectionDesc}>
-            Set the exchange rate for currency conversion.
-          </Text>
-          <View style={styles.conversionContainer}>
-            <Text style={styles.conversionLabel}>1 CAD = </Text>
-            <TextInput
-              style={styles.conversionInput}
-              value={conversionRate}
-              onChangeText={setConversionRate}
-              keyboardType="decimal-pad"
-              placeholder="43"
-              placeholderTextColor="#A0AEC0"
-            />
-            <Text style={styles.conversionLabel}> PHP</Text>
-          </View>
+          <TextInput
+            style={styles.input}
+            value={conversionRate}
+            onChangeText={setConversionRate}
+            keyboardType="decimal-pad"
+            placeholder="43"
+            placeholderTextColor="#94A0B3"
+            accessibilityLabel="CAD to PHP conversion rate"
+          />
         </View>
 
-        {/* Work Presets */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Ionicons name="briefcase-outline" size={22} color="#2B6CB0" />
-            <Text style={styles.sectionTitle}>Work Presets</Text>
+        <View style={styles.card}>
+          <View style={styles.cardTitleRow}>
+            <Ionicons
+              name="briefcase-outline"
+              size={18}
+              color={colors.accent}
+            />
+            <Text style={styles.cardTitle}>Work Presets</Text>
           </View>
-          <Text style={styles.sectionDesc}>
-            Add common workplaces so you can select them quickly when creating
-            shifts.
+          <Text style={styles.cardHint}>
+            Presets are saved immediately and will show in the New Shift modal.
           </Text>
 
           <View style={styles.presetInputRow}>
             <TextInput
-              style={styles.presetInput}
+              style={[styles.input, styles.presetInput]}
               value={newWorkPreset}
               onChangeText={setNewWorkPreset}
               placeholder="e.g. Coral Cafe"
-              placeholderTextColor="#A0AEC0"
-              returnKeyType="done"
+              placeholderTextColor="#94A0B3"
               onSubmitEditing={handleAddWorkPreset}
             />
             <TouchableOpacity
-              style={styles.addPresetButton}
+              style={styles.addButton}
               onPress={handleAddWorkPreset}
             >
               <Ionicons name="add" size={20} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
 
-          {workPresets.length > 0 ? (
-            <View style={styles.presetList}>
+          {workPresets.length === 0 ? (
+            <Text style={styles.emptyText}>No presets yet.</Text>
+          ) : (
+            <View style={styles.chipsWrap}>
               {workPresets.map((preset) => (
-                <View key={preset} style={styles.presetChip}>
-                  <Text style={styles.presetChipText}>{preset}</Text>
+                <View key={preset} style={styles.chip}>
+                  <Text style={styles.chipText}>{preset}</Text>
                   <TouchableOpacity
                     onPress={() => handleRemoveWorkPreset(preset)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   >
-                    <Ionicons name="close-circle" size={18} color="#E53E3E" />
+                    <Ionicons name="close-circle" size={18} color="#D72638" />
                   </TouchableOpacity>
                 </View>
               ))}
             </View>
-          ) : (
-            <Text style={styles.emptyPresetText}>No presets yet.</Text>
           )}
         </View>
 
-        {/* Save Button */}
         <TouchableOpacity
           style={[styles.saveButton, isSaving && styles.saveButtonDisabled]}
           onPress={handleSave}
           disabled={isSaving}
         >
-          <Ionicons name="checkmark-circle" size={22} color="#FFFFFF" />
           <Text style={styles.saveButtonText}>
-            {isSaving ? "Saving..." : "Save Settings"}
+            {isSaving ? "Saving..." : "Save All Settings"}
           </Text>
         </TouchableOpacity>
 
-        {/* About Section */}
-        <View style={styles.aboutSection}>
-          <Text style={styles.aboutTitle}>About Kounting Koral</Text>
-          <Text style={styles.aboutText}>
-            Track your work shifts, calculate earnings automatically, and
-            convert between CAD and PHP instantly.
-          </Text>
-          <View style={styles.featureList}>
-            <View style={styles.featureItem}>
-              <Ionicons name="checkmark-circle" size={18} color="#4ECDC4" />
-              <Text style={styles.featureText}>Track daily shifts</Text>
-            </View>
-            <View style={styles.featureItem}>
-              <Ionicons name="checkmark-circle" size={18} color="#4ECDC4" />
-              <Text style={styles.featureText}>Auto-calculate earnings</Text>
-            </View>
-            <View style={styles.featureItem}>
-              <Ionicons name="checkmark-circle" size={18} color="#4ECDC4" />
-              <Text style={styles.featureText}>CAD to PHP conversion</Text>
-            </View>
-            <View style={styles.featureItem}>
-              <Ionicons name="checkmark-circle" size={18} color="#4ECDC4" />
-              <Text style={styles.featureText}>Weekly & monthly summaries</Text>
-            </View>
-            <View style={styles.featureItem}>
-              <Ionicons name="checkmark-circle" size={18} color="#4ECDC4" />
-              <Text style={styles.featureText}>Add notes per shift</Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Danger Zone */}
-        <View style={styles.dangerSection}>
+        <View style={styles.dangerCard}>
           <Text style={styles.dangerTitle}>Danger Zone</Text>
           <TouchableOpacity
             style={styles.dangerButton}
             onPress={handleClearData}
           >
-            <Ionicons name="trash-outline" size={20} color="#E53E3E" />
+            <Ionicons name="trash-outline" size={18} color="#D72638" />
             <Text style={styles.dangerButtonText}>Clear All Data</Text>
           </TouchableOpacity>
         </View>
-
-        <View style={styles.bottomSpacing} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -271,243 +246,152 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8F9FA",
+    backgroundColor: colors.bg,
   },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingHorizontal: 16,
+    paddingTop: 8,
     paddingBottom: 12,
-    backgroundColor: "#FFFFFF",
-    borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
   },
   title: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: "800",
-    color: "#2D3436",
+    color: colors.ink,
   },
   subtitle: {
     fontSize: 14,
-    color: "#718096",
+    color: colors.subtext,
     marginTop: 2,
   },
-  content: {
+  scroll: {
     flex: 1,
-    paddingTop: 16,
   },
-  section: {
-    backgroundColor: "#FFFFFF",
-    marginHorizontal: 16,
-    marginBottom: 16,
+  content: {
+    paddingHorizontal: 16,
+    paddingBottom: 120,
+    gap: 12,
+  },
+  card: {
+    backgroundColor: colors.card,
     borderRadius: 16,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 14,
+    shadowColor: "#10203A",
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
-    shadowRadius: 4,
+    shadowRadius: 10,
     elevation: 2,
   },
-  sectionHeader: {
+  cardTitleRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 8,
+    gap: 8,
+    marginBottom: 10,
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#2D3436",
-    marginLeft: 8,
+  cardTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.ink,
   },
-  sectionDesc: {
-    fontSize: 13,
-    color: "#718096",
-    marginBottom: 14,
-  },
-  inputContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F7FAFC",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-  },
-  currencySymbol: {
-    fontSize: 20,
-    color: "#2F855A",
-    fontWeight: "600",
+  cardHint: {
+    marginBottom: 10,
+    fontSize: 12,
+    color: colors.subtext,
   },
   input: {
-    flex: 1,
-    fontSize: 22,
-    fontWeight: "700",
-    color: "#2D3436",
-    padding: 14,
-  },
-  inputSuffix: {
-    fontSize: 14,
-    color: "#718096",
-  },
-  conversionContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F7FAFC",
+    borderWidth: 1,
+    borderColor: colors.border,
     borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  conversionLabel: {
+    backgroundColor: "#F8FAFD",
+    paddingHorizontal: 12,
+    paddingVertical: 11,
     fontSize: 16,
-    color: "#4A5568",
-  },
-  conversionInput: {
-    fontSize: 20,
-    fontWeight: "600",
-    color: "#D69E2E",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    minWidth: 70,
-    textAlign: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 8,
+    color: colors.ink,
   },
   presetInputRow: {
     flexDirection: "row",
+    gap: 8,
     alignItems: "center",
-    gap: 10,
   },
   presetInput: {
     flex: 1,
-    backgroundColor: "#F7FAFC",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 15,
-    color: "#2D3436",
   },
-  addPresetButton: {
+  addButton: {
     width: 42,
     height: 42,
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#2B6CB0",
+    backgroundColor: colors.accent,
   },
-  presetList: {
+  emptyText: {
+    marginTop: 10,
+    color: colors.subtext,
+    fontSize: 13,
+  },
+  chipsWrap: {
     marginTop: 12,
     gap: 8,
   },
-  presetChip: {
+  chip: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#BEE3F8",
-    backgroundColor: "#EBF8FF",
     borderRadius: 12,
-    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: "#DDCFF0",
+    backgroundColor: "#F2ECF8",
     paddingHorizontal: 12,
+    paddingVertical: 8,
   },
-  presetChipText: {
-    fontSize: 14,
-    color: "#2C5282",
+  chipText: {
+    color: colors.ink,
     fontWeight: "600",
-  },
-  emptyPresetText: {
-    marginTop: 10,
     fontSize: 13,
-    color: "#A0AEC0",
   },
   saveButton: {
-    flexDirection: "row",
+    backgroundColor: colors.accent,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#4ECDC4",
-    marginHorizontal: 16,
-    marginBottom: 24,
-    borderRadius: 14,
-    paddingVertical: 16,
-    shadowColor: "#4ECDC4",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 4,
+    paddingVertical: 14,
   },
   saveButtonDisabled: {
     opacity: 0.7,
   },
   saveButtonText: {
     color: "#FFFFFF",
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: "700",
-    marginLeft: 8,
   },
-  aboutSection: {
-    backgroundColor: "#FFFFFF",
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 16,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  aboutTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#2D3436",
-    marginBottom: 8,
-  },
-  aboutText: {
-    fontSize: 14,
-    color: "#718096",
-    lineHeight: 20,
-    marginBottom: 14,
-  },
-  featureList: {
-    gap: 8,
-  },
-  featureItem: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  featureText: {
-    fontSize: 14,
-    color: "#4A5568",
-    marginLeft: 8,
-  },
-  dangerSection: {
-    backgroundColor: "#FFF5F5",
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 16,
-    padding: 16,
+  dangerCard: {
     borderWidth: 1,
-    borderColor: "#FEB2B2",
+    borderColor: "#F2C4CB",
+    backgroundColor: "#FFF4F6",
+    borderRadius: 16,
+    padding: 14,
   },
   dangerTitle: {
+    color: "#B42335",
     fontSize: 14,
-    fontWeight: "600",
-    color: "#C53030",
-    marginBottom: 12,
+    fontWeight: "700",
+    marginBottom: 8,
   },
   dangerButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#E53E3E",
+    borderColor: "#F2C4CB",
     borderRadius: 10,
-    paddingVertical: 12,
+    backgroundColor: "#FFFFFF",
+    paddingVertical: 10,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 6,
   },
   dangerButtonText: {
-    color: "#E53E3E",
-    fontSize: 15,
-    fontWeight: "600",
-    marginLeft: 6,
-  },
-  bottomSpacing: {
-    height: 40,
+    color: "#B42335",
+    fontWeight: "700",
+    fontSize: 13,
   },
 });

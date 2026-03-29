@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
     Alert,
     KeyboardAvoidingView,
@@ -14,8 +14,10 @@ import {
     View,
 } from "react-native";
 import {
+    calculateAdjustedWorkHours,
     calculateEarnings,
     calculateHours,
+    convertBreakMinutesToHours,
     convertToPhp,
 } from "../utils/calculations";
 import {
@@ -24,6 +26,32 @@ import {
     formatTime,
     getDayOfWeek,
 } from "../utils/dateHelpers";
+
+const colors = {
+  ink: "#25324A",
+  subtext: "#6A758B",
+  bg: "#F4F6F8",
+  card: "#FFFFFF",
+  border: "#E3E8EF",
+  accent: "#967BB6",
+  accentSoft: "#F0EBF6",
+  success: "#967BB6",
+  warning: "#B7791F",
+  pay: "#1A7F52",
+};
+
+const parseNonNegativeNumber = (value) => {
+  if (value === "") {
+    return 0;
+  }
+
+  const parsed = Number.parseFloat(value);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return Number.NaN;
+  }
+
+  return parsed;
+};
 
 const AddShiftModal = ({
   visible,
@@ -37,6 +65,7 @@ const AddShiftModal = ({
   const [endTime, setEndTime] = useState(new Date());
   const [hourlyRate, setHourlyRate] = useState("15");
   const [conversionRate, setConversionRate] = useState("43");
+  const [breakMinutes, setBreakMinutes] = useState("0");
   const [workName, setWorkName] = useState("");
   const [notes, setNotes] = useState("");
 
@@ -44,81 +73,133 @@ const AddShiftModal = ({
   const [showStartTimePicker, setShowStartTimePicker] = useState(false);
   const [showEndTimePicker, setShowEndTimePicker] = useState(false);
 
-  // Calculate derived values
-  const totalHours = calculateHours(
-    combineDateAndTime(date, startTime),
-    combineDateAndTime(date, endTime),
+  const combinedStart = useMemo(
+    () => combineDateAndTime(date, startTime),
+    [date, startTime],
   );
+
+  const combinedEnd = useMemo(
+    () => combineDateAndTime(date, endTime),
+    [date, endTime],
+  );
+
+  const calculatedHoursFromTime = useMemo(
+    () => calculateHours(combinedStart, combinedEnd),
+    [combinedStart, combinedEnd],
+  );
+
+  const originalHours = calculatedHoursFromTime;
+
+  const parsedBreakMinutes = parseNonNegativeNumber(breakMinutes);
+  const safeBreakMinutes = Number.isNaN(parsedBreakMinutes)
+    ? 0
+    : parsedBreakMinutes;
+  const breakHours = convertBreakMinutesToHours(safeBreakMinutes);
+  const adjustedWorkHours = calculateAdjustedWorkHours(
+    originalHours,
+    safeBreakMinutes,
+  );
+
+  const numericHourlyRate = parseNonNegativeNumber(hourlyRate);
+  const numericConversionRate = parseNonNegativeNumber(conversionRate);
   const earningsUSD = calculateEarnings(
-    totalHours,
-    parseFloat(hourlyRate) || 0,
+    adjustedWorkHours,
+    Number.isNaN(numericHourlyRate) ? 0 : numericHourlyRate,
   );
   const earningsPHP = convertToPhp(
     earningsUSD,
-    parseFloat(conversionRate) || 43,
+    Number.isNaN(numericConversionRate) || numericConversionRate === 0
+      ? 43
+      : numericConversionRate,
   );
 
-  // Reset form when modal opens
   useEffect(() => {
-    if (visible) {
-      if (editingShift) {
-        // Editing mode - load existing shift data
-        setDate(new Date(editingShift.date));
-        setStartTime(new Date(editingShift.startTime));
-        setEndTime(new Date(editingShift.endTime));
-        setHourlyRate(editingShift.hourlyRate.toString());
-        setConversionRate(editingShift.conversionRate.toString());
-        setWorkName(editingShift.workName || "");
-        setNotes(editingShift.notes || "");
-      } else {
-        // New shift - reset to defaults
-        const now = new Date();
-        setDate(now);
-
-        // Default start time: 8 AM
-        const defaultStart = new Date();
-        defaultStart.setHours(8, 0, 0, 0);
-        setStartTime(defaultStart);
-
-        // Default end time: 4 PM
-        const defaultEnd = new Date();
-        defaultEnd.setHours(16, 0, 0, 0);
-        setEndTime(defaultEnd);
-
-        setHourlyRate(settings?.defaultHourlyRate?.toString() || "15");
-        setConversionRate(settings?.conversionRate?.toString() || "43");
-        setWorkName("");
-        setNotes("");
-      }
-    }
-  }, [visible, editingShift, settings]);
-
-  const handleSave = () => {
-    if (totalHours <= 0) {
-      Alert.alert("Invalid Time", "End time must be after start time.");
+    if (!visible) {
       return;
     }
 
-    const rate = parseFloat(hourlyRate);
-    if (isNaN(rate) || rate <= 0) {
-      Alert.alert("Invalid Rate", "Please enter a valid hourly rate.");
+    if (editingShift) {
+      setDate(new Date(editingShift.date));
+      setStartTime(new Date(editingShift.startTime));
+      setEndTime(new Date(editingShift.endTime));
+      setHourlyRate(editingShift.hourlyRate.toString());
+      setConversionRate(editingShift.conversionRate.toString());
+      setBreakMinutes((editingShift.breakMinutes || 0).toString());
+      setWorkName(editingShift.workName || "");
+      setNotes(editingShift.notes || "");
+      return;
+    }
+
+    const now = new Date();
+    const defaultStart = new Date(now);
+    defaultStart.setHours(8, 0, 0, 0);
+
+    const defaultEnd = new Date(now);
+    defaultEnd.setHours(16, 0, 0, 0);
+
+    setDate(now);
+    setStartTime(defaultStart);
+    setEndTime(defaultEnd);
+    setHourlyRate(settings?.defaultHourlyRate?.toString() || "15");
+    setConversionRate(settings?.conversionRate?.toString() || "43");
+    setBreakMinutes("0");
+    setWorkName("");
+    setNotes("");
+  }, [visible, editingShift, settings]);
+
+  const handleSave = () => {
+    if (originalHours <= 0) {
+      Alert.alert("Invalid time range", "End time must be after start time.");
+      return;
+    }
+
+    if (Number.isNaN(parsedBreakMinutes)) {
+      Alert.alert(
+        "Invalid break",
+        "Break minutes must be a valid non-negative number.",
+      );
+      return;
+    }
+
+    if (adjustedWorkHours <= 0) {
+      Alert.alert(
+        "Break exceeds shift",
+        "Break time cannot be equal to or longer than total work hours.",
+      );
+      return;
+    }
+
+    if (Number.isNaN(numericHourlyRate) || numericHourlyRate <= 0) {
+      Alert.alert("Invalid rate", "Please enter a valid hourly rate.");
+      return;
+    }
+
+    if (Number.isNaN(numericConversionRate) || numericConversionRate <= 0) {
+      Alert.alert(
+        "Invalid conversion",
+        "Please enter a valid conversion rate.",
+      );
       return;
     }
 
     const trimmedWorkName = workName.trim();
     if (!trimmedWorkName) {
-      Alert.alert("Missing Work", "Please enter or select where you worked.");
+      Alert.alert("Missing work info", "Please enter or select a workplace.");
       return;
     }
 
     const shiftData = {
       workName: trimmedWorkName,
       date: date.toISOString(),
-      startTime: combineDateAndTime(date, startTime).toISOString(),
-      endTime: combineDateAndTime(date, endTime).toISOString(),
-      hourlyRate: rate,
-      conversionRate: parseFloat(conversionRate) || 43,
-      totalHours,
+      startTime: combinedStart.toISOString(),
+      endTime: combinedEnd.toISOString(),
+      hourlyRate: numericHourlyRate,
+      conversionRate: numericConversionRate,
+      originalHours,
+      breakMinutes: safeBreakMinutes,
+      breakHours,
+      adjustedHours: adjustedWorkHours,
+      totalHours: adjustedWorkHours,
       earningsUSD,
       earningsPHP,
       notes: notes.trim(),
@@ -127,9 +208,9 @@ const AddShiftModal = ({
     onSave(shiftData, editingShift?.id);
   };
 
-  const renderDateTimePicker = (type) => {
+  const renderAndroidPicker = (type) => {
     if (Platform.OS === "ios") {
-      return null; // iOS uses inline pickers
+      return null;
     }
 
     if (type === "date" && showDatePicker) {
@@ -138,9 +219,11 @@ const AddShiftModal = ({
           value={date}
           mode="date"
           display="default"
-          onChange={(event, selectedDate) => {
+          onChange={(_, selectedDate) => {
             setShowDatePicker(false);
-            if (selectedDate) setDate(selectedDate);
+            if (selectedDate) {
+              setDate(selectedDate);
+            }
           }}
         />
       );
@@ -152,9 +235,11 @@ const AddShiftModal = ({
           value={startTime}
           mode="time"
           display="default"
-          onChange={(event, selectedTime) => {
+          onChange={(_, selectedTime) => {
             setShowStartTimePicker(false);
-            if (selectedTime) setStartTime(selectedTime);
+            if (selectedTime) {
+              setStartTime(selectedTime);
+            }
           }}
         />
       );
@@ -166,9 +251,11 @@ const AddShiftModal = ({
           value={endTime}
           mode="time"
           display="default"
-          onChange={(event, selectedTime) => {
+          onChange={(_, selectedTime) => {
             setShowEndTimePicker(false);
-            if (selectedTime) setEndTime(selectedTime);
+            if (selectedTime) {
+              setEndTime(selectedTime);
+            }
           }}
         />
       );
@@ -188,43 +275,63 @@ const AddShiftModal = ({
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.container}
       >
-        {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-            <Ionicons name="close" size={28} color="#2D3436" />
+          <TouchableOpacity
+            onPress={onClose}
+            style={styles.iconButton}
+            accessibilityLabel="Close shift form"
+          >
+            <Ionicons name="close" size={24} color={colors.ink} />
           </TouchableOpacity>
-          <Text style={styles.title}>
-            {editingShift ? "Edit Shift" : "New Shift"}
+
+          <Text style={styles.headerTitle}>
+            {editingShift ? "Update Shift" : "New Shift"}
           </Text>
-          <TouchableOpacity onPress={handleSave} style={styles.saveButton}>
-            <Text style={styles.saveText}>Save</Text>
+
+          <TouchableOpacity
+            onPress={handleSave}
+            style={styles.saveButton}
+            accessibilityLabel="Save shift"
+          >
+            <Text style={styles.saveButtonText}>Save</Text>
           </TouchableOpacity>
         </View>
 
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          {/* Work Section */}
+        <ScrollView
+          style={styles.content}
+          contentContainerStyle={styles.contentContainer}
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>💼 Work</Text>
+            <View style={styles.sectionHeader}>
+              <Ionicons
+                name="briefcase-outline"
+                size={18}
+                color={colors.accent}
+              />
+              <Text style={styles.sectionTitle}>Work Info</Text>
+            </View>
 
             {Array.isArray(settings?.workPresets) &&
               settings.workPresets.length > 0 && (
                 <View style={styles.presetRow}>
                   {settings.workPresets.map((preset) => {
-                    const isSelected =
+                    const isActive =
                       workName.trim().toLowerCase() === preset.toLowerCase();
+
                     return (
                       <TouchableOpacity
                         key={preset}
                         style={[
-                          styles.presetButton,
-                          isSelected && styles.presetButtonActive,
+                          styles.presetChip,
+                          isActive && styles.presetChipActive,
                         ]}
                         onPress={() => setWorkName(preset)}
                       >
                         <Text
                           style={[
-                            styles.presetButtonText,
-                            isSelected && styles.presetButtonTextActive,
+                            styles.presetChipText,
+                            isActive && styles.presetChipTextActive,
                           ]}
                         >
                           {preset}
@@ -236,180 +343,214 @@ const AddShiftModal = ({
               )}
 
             <TextInput
-              style={styles.workInput}
+              style={styles.textInput}
               value={workName}
               onChangeText={setWorkName}
-              placeholder="Type workplace name"
-              placeholderTextColor="#A0AEC0"
+              placeholder="Where did you work today?"
+              placeholderTextColor="#94A0B3"
+              accessibilityLabel="Workplace name"
             />
           </View>
 
-          {/* Date Section */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>📅 Date</Text>
+            <View style={styles.sectionHeader}>
+              <Ionicons
+                name="calendar-outline"
+                size={18}
+                color={colors.accent}
+              />
+              <Text style={styles.sectionTitle}>Date & Time</Text>
+            </View>
+
             <TouchableOpacity
-              style={styles.pickerButton}
+              style={styles.selectorButton}
               onPress={() => setShowDatePicker(true)}
             >
-              <Text style={styles.pickerText}>{formatDate(date)}</Text>
-              <Text style={styles.dayText}>{getDayOfWeek(date)}</Text>
+              <Text style={styles.selectorValue}>{formatDate(date)}</Text>
+              <Text style={styles.selectorSubValue}>{getDayOfWeek(date)}</Text>
             </TouchableOpacity>
+
+            <View style={styles.timeRow}>
+              <View style={styles.timeColumn}>
+                <Text style={styles.inputLabel}>Start</Text>
+                <TouchableOpacity
+                  style={styles.selectorButton}
+                  onPress={() => setShowStartTimePicker(true)}
+                >
+                  <Text style={styles.selectorValue}>
+                    {formatTime(startTime)}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.timeColumn}>
+                <Text style={styles.inputLabel}>End</Text>
+                <TouchableOpacity
+                  style={styles.selectorButton}
+                  onPress={() => setShowEndTimePicker(true)}
+                >
+                  <Text style={styles.selectorValue}>
+                    {formatTime(endTime)}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
             {Platform.OS === "ios" && showDatePicker && (
               <DateTimePicker
                 value={date}
                 mode="date"
                 display="spinner"
-                onChange={(event, selectedDate) => {
-                  if (selectedDate) setDate(selectedDate);
+                onChange={(_, selectedDate) => {
+                  if (selectedDate) {
+                    setDate(selectedDate);
+                  }
                 }}
-                style={styles.iosPicker}
               />
             )}
-            {renderDateTimePicker("date")}
+
+            {Platform.OS === "ios" && showStartTimePicker && (
+              <DateTimePicker
+                value={startTime}
+                mode="time"
+                display="spinner"
+                onChange={(_, selectedTime) => {
+                  if (selectedTime) {
+                    setStartTime(selectedTime);
+                  }
+                }}
+              />
+            )}
+
+            {Platform.OS === "ios" && showEndTimePicker && (
+              <DateTimePicker
+                value={endTime}
+                mode="time"
+                display="spinner"
+                onChange={(_, selectedTime) => {
+                  if (selectedTime) {
+                    setEndTime(selectedTime);
+                  }
+                }}
+              />
+            )}
+
+            {renderAndroidPicker("date")}
+            {renderAndroidPicker("startTime")}
+            {renderAndroidPicker("endTime")}
           </View>
 
-          {/* Time Section */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>⏰ Time</Text>
-            <View style={styles.timeRow}>
-              <View style={styles.timeColumn}>
-                <Text style={styles.timeLabel}>Start</Text>
-                <TouchableOpacity
-                  style={styles.timeButton}
-                  onPress={() => setShowStartTimePicker(true)}
-                >
-                  <Ionicons name="time-outline" size={18} color="#6C5CE7" />
-                  <Text style={styles.timeText}>{formatTime(startTime)}</Text>
-                </TouchableOpacity>
-                {Platform.OS === "ios" && showStartTimePicker && (
-                  <DateTimePicker
-                    value={startTime}
-                    mode="time"
-                    display="spinner"
-                    onChange={(event, selectedTime) => {
-                      if (selectedTime) setStartTime(selectedTime);
-                    }}
-                    style={styles.iosPicker}
-                  />
-                )}
-              </View>
+            <View style={styles.sectionHeader}>
+              <Ionicons name="cafe-outline" size={18} color={colors.accent} />
+              <Text style={styles.sectionTitle}>Break Info</Text>
+            </View>
 
+            <Text style={styles.inputLabel}>Break duration (minutes)</Text>
+            <TextInput
+              style={styles.textInput}
+              value={breakMinutes}
+              onChangeText={setBreakMinutes}
+              keyboardType="decimal-pad"
+              placeholder="0"
+              placeholderTextColor="#94A0B3"
+              accessibilityLabel="Break time in minutes"
+            />
+          </View>
+
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Ionicons name="cash-outline" size={18} color={colors.accent} />
+              <Text style={styles.sectionTitle}>Rates</Text>
+            </View>
+
+            <Text style={styles.inputLabel}>Hourly rate (CAD)</Text>
+            <TextInput
+              style={styles.textInput}
+              value={hourlyRate}
+              onChangeText={setHourlyRate}
+              keyboardType="decimal-pad"
+              placeholder="15"
+              placeholderTextColor="#94A0B3"
+              accessibilityLabel="Hourly pay in CAD"
+            />
+
+            <Text style={[styles.inputLabel, styles.secondaryLabel]}>
+              CAD to PHP conversion rate
+            </Text>
+            <TextInput
+              style={styles.textInput}
+              value={conversionRate}
+              onChangeText={setConversionRate}
+              keyboardType="decimal-pad"
+              placeholder="43"
+              placeholderTextColor="#94A0B3"
+              accessibilityLabel="Conversion rate"
+            />
+          </View>
+
+          <View style={styles.resultCard}>
+            <View style={styles.sectionHeader}>
               <Ionicons
-                name="arrow-forward"
-                size={20}
-                color="#A0A0A0"
-                style={styles.timeArrow}
+                name="analytics-outline"
+                size={18}
+                color={colors.accent}
               />
-
-              <View style={styles.timeColumn}>
-                <Text style={styles.timeLabel}>End</Text>
-                <TouchableOpacity
-                  style={styles.timeButton}
-                  onPress={() => setShowEndTimePicker(true)}
-                >
-                  <Ionicons name="time-outline" size={18} color="#FF6B6B" />
-                  <Text style={styles.timeText}>{formatTime(endTime)}</Text>
-                </TouchableOpacity>
-                {Platform.OS === "ios" && showEndTimePicker && (
-                  <DateTimePicker
-                    value={endTime}
-                    mode="time"
-                    display="spinner"
-                    onChange={(event, selectedTime) => {
-                      if (selectedTime) setEndTime(selectedTime);
-                    }}
-                    style={styles.iosPicker}
-                  />
-                )}
-              </View>
+              <Text style={styles.resultTitle}>Result Breakdown</Text>
             </View>
-            {renderDateTimePicker("startTime")}
-            {renderDateTimePicker("endTime")}
 
-            {/* Total Hours Display */}
-            <View style={styles.totalHoursContainer}>
-              <Text style={styles.totalHoursLabel}>Total Hours:</Text>
-              <Text style={styles.totalHoursValue}>{totalHours} hours</Text>
+            <View style={styles.resultRow}>
+              <Text style={styles.resultLabel}>Original work hours</Text>
+              <Text style={styles.resultValue}>
+                {originalHours.toFixed(2)}h
+              </Text>
             </View>
-          </View>
-
-          {/* Rate Section */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>💵 Hourly Rate (CAD)</Text>
-            <View style={styles.inputContainer}>
-              <Text style={styles.currencySymbol}>C$</Text>
-              <TextInput
-                style={styles.rateInput}
-                value={hourlyRate}
-                onChangeText={setHourlyRate}
-                keyboardType="decimal-pad"
-                placeholder="15.00"
-                placeholderTextColor="#A0AEC0"
-              />
-              <Text style={styles.perHour}>/hour</Text>
+            <View style={styles.resultRow}>
+              <Text style={styles.resultLabel}>Break</Text>
+              <Text style={styles.resultValue}>
+                {safeBreakMinutes.toFixed(2)}m ({breakHours.toFixed(2)}h)
+              </Text>
             </View>
-          </View>
-
-          {/* Conversion Rate Section */}
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>🔄 Conversion Rate</Text>
-            <View style={styles.conversionContainer}>
-              <Text style={styles.conversionText}>1 CAD = </Text>
-              <TextInput
-                style={styles.conversionInput}
-                value={conversionRate}
-                onChangeText={setConversionRate}
-                keyboardType="decimal-pad"
-                placeholder="43"
-                placeholderTextColor="#A0AEC0"
-              />
-              <Text style={styles.conversionText}> PHP</Text>
+            <View style={styles.resultRow}>
+              <Text style={styles.resultLabel}>Adjusted work hours</Text>
+              <Text style={styles.resultValue}>
+                {adjustedWorkHours.toFixed(2)}h
+              </Text>
             </View>
-          </View>
-
-          {/* Earnings Preview */}
-          <View style={styles.earningsPreview}>
-            <Text style={styles.previewTitle}>Earnings Preview</Text>
-            <View style={styles.previewRow}>
-              <View style={styles.previewItem}>
-                <Text style={styles.previewLabel}>CAD</Text>
-                <Text style={styles.previewValueUSD}>
-                  C${earningsUSD.toFixed(2)}
-                </Text>
-              </View>
-              <Ionicons name="arrow-forward" size={20} color="#A0A0A0" />
-              <View style={styles.previewItem}>
-                <Text style={styles.previewLabel}>PHP</Text>
-                <Text style={styles.previewValuePHP}>
-                  ₱
-                  {earningsPHP.toLocaleString("en-US", {
-                    minimumFractionDigits: 2,
-                  })}
-                </Text>
-              </View>
+            <View style={styles.divider} />
+            <View style={styles.resultRow}>
+              <Text style={styles.resultLabel}>Final daily pay</Text>
+              <Text style={styles.resultPay}>C${earningsUSD.toFixed(2)}</Text>
             </View>
-            <Text style={styles.formulaText}>
-              C${hourlyRate || 0} × {totalHours} hours = C$
-              {earningsUSD.toFixed(2)}
+            <Text style={styles.resultSubText}>
+              Equivalent PHP: P
+              {earningsPHP.toLocaleString("en-US", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
             </Text>
           </View>
 
-          {/* Notes Section */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>📝 Notes</Text>
+            <View style={styles.sectionHeader}>
+              <Ionicons
+                name="document-text-outline"
+                size={18}
+                color={colors.accent}
+              />
+              <Text style={styles.sectionTitle}>Notes</Text>
+            </View>
             <TextInput
               style={styles.notesInput}
               value={notes}
               onChangeText={setNotes}
-              placeholder="Add notes for this shift..."
-              placeholderTextColor="#A0AEC0"
+              placeholder="Optional notes"
+              placeholderTextColor="#94A0B3"
               multiline
-              numberOfLines={3}
+              numberOfLines={4}
               textAlignVertical="top"
             />
           </View>
-
-          <View style={styles.bottomSpacing} />
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
@@ -419,229 +560,118 @@ const AddShiftModal = ({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8F9FA",
+    backgroundColor: colors.bg,
   },
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
     paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 12,
-    backgroundColor: "#FFFFFF",
+    paddingTop: 12,
+    paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
+    borderBottomColor: colors.border,
+    backgroundColor: colors.card,
   },
-  closeButton: {
-    padding: 4,
+  iconButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#EEF2F7",
   },
-  title: {
+  headerTitle: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#2D3436",
+    color: colors.ink,
   },
   saveButton: {
-    backgroundColor: "#4ECDC4",
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderRadius: 20,
+    backgroundColor: colors.accent,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 999,
   },
-  saveText: {
+  saveButtonText: {
     color: "#FFFFFF",
-    fontSize: 16,
-    fontWeight: "600",
+    fontWeight: "700",
+    fontSize: 14,
   },
   content: {
     flex: 1,
-    paddingTop: 16,
+  },
+  contentContainer: {
+    padding: 16,
+    gap: 14,
+    paddingBottom: 48,
   },
   section: {
-    backgroundColor: "#FFFFFF",
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 16,
+    backgroundColor: colors.card,
+    borderRadius: 18,
     padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    borderWidth: 1,
+    borderColor: colors.border,
+    shadowColor: "#10203A",
+    shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
-    shadowRadius: 4,
+    shadowRadius: 10,
     elevation: 2,
   },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#2D3436",
-    marginBottom: 12,
-  },
-  pickerButton: {
-    backgroundColor: "#F7FAFC",
-    padding: 14,
-    borderRadius: 12,
+  sectionHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    marginBottom: 12,
+    gap: 8,
   },
-  pickerText: {
+  sectionTitle: {
     fontSize: 16,
-    color: "#2D3436",
-    fontWeight: "500",
+    fontWeight: "700",
+    color: colors.ink,
   },
-  dayText: {
-    fontSize: 14,
-    color: "#6C5CE7",
+  inputLabel: {
+    fontSize: 13,
     fontWeight: "600",
+    color: colors.subtext,
+    marginBottom: 6,
   },
-  iosPicker: {
-    marginTop: 8,
+  secondaryLabel: {
+    marginTop: 12,
+  },
+  textInput: {
+    backgroundColor: "#F8FAFD",
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 16,
+    color: colors.ink,
+  },
+  selectorButton: {
+    backgroundColor: "#F8FAFD",
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  selectorValue: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.ink,
+  },
+  selectorSubValue: {
+    marginTop: 2,
+    color: colors.subtext,
+    fontSize: 13,
   },
   timeRow: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
+    gap: 10,
+    marginTop: 10,
   },
   timeColumn: {
     flex: 1,
-  },
-  timeLabel: {
-    fontSize: 13,
-    color: "#718096",
-    marginBottom: 8,
-  },
-  timeButton: {
-    backgroundColor: "#F7FAFC",
-    padding: 14,
-    borderRadius: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  timeText: {
-    fontSize: 16,
-    color: "#2D3436",
-    fontWeight: "500",
-    marginLeft: 8,
-  },
-  timeArrow: {
-    marginTop: 32,
-    marginHorizontal: 10,
-  },
-  totalHoursContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    backgroundColor: "#EDF2F7",
-    padding: 12,
-    borderRadius: 10,
-    marginTop: 14,
-  },
-  totalHoursLabel: {
-    fontSize: 14,
-    color: "#4A5568",
-  },
-  totalHoursValue: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#6C5CE7",
-  },
-  inputContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F7FAFC",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-  },
-  currencySymbol: {
-    fontSize: 20,
-    color: "#2F855A",
-    fontWeight: "600",
-  },
-  rateInput: {
-    flex: 1,
-    fontSize: 24,
-    fontWeight: "700",
-    color: "#2D3436",
-    padding: 14,
-  },
-  perHour: {
-    fontSize: 14,
-    color: "#718096",
-  },
-  conversionContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F7FAFC",
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  conversionText: {
-    fontSize: 16,
-    color: "#4A5568",
-  },
-  conversionInput: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#D69E2E",
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    minWidth: 60,
-    textAlign: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 8,
-  },
-  earningsPreview: {
-    backgroundColor: "#F0FFF4",
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: "#C6F6D5",
-  },
-  previewTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#276749",
-    marginBottom: 12,
-    textAlign: "center",
-  },
-  previewRow: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  previewItem: {
-    alignItems: "center",
-  },
-  previewLabel: {
-    fontSize: 12,
-    color: "#718096",
-    marginBottom: 4,
-  },
-  previewValueUSD: {
-    fontSize: 26,
-    fontWeight: "700",
-    color: "#2F855A",
-  },
-  previewValuePHP: {
-    fontSize: 26,
-    fontWeight: "700",
-    color: "#D69E2E",
-  },
-  formulaText: {
-    fontSize: 13,
-    color: "#718096",
-    textAlign: "center",
-    fontStyle: "italic",
-  },
-  notesInput: {
-    backgroundColor: "#F7FAFC",
-    borderRadius: 12,
-    padding: 14,
-    fontSize: 15,
-    color: "#2D3436",
-    minHeight: 80,
   },
   presetRow: {
     flexDirection: "row",
@@ -649,35 +679,79 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 12,
   },
-  presetButton: {
-    borderWidth: 1,
-    borderColor: "#BEE3F8",
-    backgroundColor: "#EBF8FF",
+  presetChip: {
     borderRadius: 999,
+    paddingVertical: 6,
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: "#DCCEF0",
   },
-  presetButtonActive: {
-    borderColor: "#2B6CB0",
-    backgroundColor: "#2B6CB0",
+  presetChipActive: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
   },
-  presetButtonText: {
+  presetChipText: {
+    color: colors.accent,
     fontSize: 13,
     fontWeight: "600",
-    color: "#2C5282",
   },
-  presetButtonTextActive: {
+  presetChipTextActive: {
     color: "#FFFFFF",
   },
-  workInput: {
-    backgroundColor: "#F7FAFC",
-    borderRadius: 12,
-    padding: 14,
-    fontSize: 15,
-    color: "#2D3436",
+  resultCard: {
+    backgroundColor: "#F5F1FA",
+    borderRadius: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: "#DDCFF0",
   },
-  bottomSpacing: {
-    height: 40,
+  resultTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: colors.accent,
+  },
+  resultRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  resultLabel: {
+    color: "#5A4B72",
+    fontSize: 14,
+  },
+  resultValue: {
+    color: colors.ink,
+    fontWeight: "700",
+    fontSize: 14,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: "#DDCFF0",
+    marginVertical: 6,
+  },
+  resultPay: {
+    color: colors.pay,
+    fontSize: 24,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
+  resultSubText: {
+    marginTop: 4,
+    fontSize: 13,
+    color: colors.warning,
+    textAlign: "right",
+  },
+  notesInput: {
+    minHeight: 90,
+    backgroundColor: "#F8FAFD",
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 12,
+    fontSize: 15,
+    color: colors.ink,
   },
 });
 

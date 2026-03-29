@@ -3,9 +3,19 @@ import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { formatCurrency } from "../utils/calculations";
 import { formatDate, formatHours, formatTimeRange } from "../utils/dateHelpers";
 
+const theme = {
+  ink: "#25324A",
+  sub: "#6A758B",
+  border: "#E3E8EF",
+  bg: "#FFFFFF",
+  accent: "#967BB6",
+  success: "#1A7F52",
+  warning: "#A26D1A",
+};
+
 const ShiftCard = ({ shift, onEdit, onDelete }) => {
   const handleDelete = () => {
-    Alert.alert("Delete Shift", "Are you sure you want to delete this shift?", [
+    Alert.alert("Delete shift", "Are you sure you want to delete this shift?", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -15,88 +25,91 @@ const ShiftCard = ({ shift, onEdit, onDelete }) => {
     ]);
   };
 
+  const originalHours = shift.originalHours ?? shift.totalHours;
+  const breakMinutes = shift.breakMinutes ?? 0;
+  const adjustedHours = shift.adjustedHours ?? shift.totalHours;
+
   return (
     <View style={styles.card}>
-      {/* Header with work title, date, and actions */}
-      <View style={styles.header}>
-        <View style={styles.titleContainer}>
-          <Text style={styles.workTitle}>
-            Work: {shift.workName || "Not set"}
+      <View style={styles.headerRow}>
+        <View style={styles.titleWrap}>
+          <Text style={styles.workTitle} numberOfLines={1}>
+            {shift.workName || "Work not set"}
           </Text>
-          <View style={styles.dateContainer}>
-            <Ionicons name="calendar-outline" size={16} color="#FF6B6B" />
-            <Text style={styles.dateText}>{formatDate(shift.date)}</Text>
+          <View style={styles.metaRow}>
+            <Ionicons name="calendar-outline" size={14} color={theme.sub} />
+            <Text style={styles.metaText}>{formatDate(shift.date)}</Text>
           </View>
         </View>
+
         <View style={styles.actions}>
           <TouchableOpacity
             onPress={() => onEdit(shift)}
             style={styles.actionButton}
+            accessibilityLabel="Edit shift"
           >
-            <Ionicons name="pencil-outline" size={20} color="#4ECDC4" />
+            <Ionicons name="create-outline" size={18} color={theme.accent} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={handleDelete} style={styles.actionButton}>
-            <Ionicons name="trash-outline" size={20} color="#FF6B6B" />
+          <TouchableOpacity
+            onPress={handleDelete}
+            style={styles.actionButton}
+            accessibilityLabel="Delete shift"
+          >
+            <Ionicons name="trash-outline" size={18} color="#D72638" />
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Time range */}
-      <View style={styles.timeContainer}>
-        <Ionicons name="time-outline" size={18} color="#6C5CE7" />
+      <View style={styles.timeRow}>
+        <Ionicons name="time-outline" size={16} color={theme.accent} />
         <Text style={styles.timeText}>
           {formatTimeRange(shift.startTime, shift.endTime)}
         </Text>
-        <View style={styles.hoursBadge}>
-          <Text style={styles.hoursText}>{formatHours(shift.totalHours)}</Text>
+      </View>
+
+      <View style={styles.breakdownWrap}>
+        <View style={styles.breakdownRow}>
+          <Text style={styles.breakdownLabel}>Original hours</Text>
+          <Text style={styles.breakdownValue}>
+            {formatHours(originalHours)}
+          </Text>
+        </View>
+        <View style={styles.breakdownRow}>
+          <Text style={styles.breakdownLabel}>Break deduction</Text>
+          <Text style={styles.breakdownValue}>{breakMinutes} mins</Text>
+        </View>
+        <View style={styles.breakdownRow}>
+          <Text style={styles.breakdownLabel}>Adjusted work hours</Text>
+          <Text style={styles.adjustedHours}>{formatHours(adjustedHours)}</Text>
         </View>
       </View>
 
-      {/* Earnings section */}
-      <View style={styles.earningsContainer}>
-        {/* Calculation breakdown */}
-        <View style={styles.calculationRow}>
-          <Text style={styles.calculationText}>
-            {formatCurrency(shift.hourlyRate)} × {shift.totalHours} hours
-          </Text>
-        </View>
-
-        {/* CAD Earnings */}
-        <View style={styles.earningsRow}>
-          <View style={styles.earningsItem}>
-            <Text style={styles.currencyLabel}>CAD</Text>
-            <Text style={styles.earningsAmount}>
+      <View style={styles.payWrap}>
+        <Text style={styles.formulaText}>
+          {formatCurrency(shift.hourlyRate)} x {adjustedHours}h
+        </Text>
+        <View style={styles.payRow}>
+          <View>
+            <Text style={styles.payLabel}>CAD</Text>
+            <Text style={styles.payCad}>
               {formatCurrency(shift.earningsUSD)}
             </Text>
           </View>
-
-          <Ionicons name="arrow-forward" size={20} color="#A0A0A0" />
-
-          {/* PHP Earnings */}
-          <View style={styles.earningsItem}>
-            <Text style={styles.currencyLabel}>PHP</Text>
-            <Text style={styles.earningsAmountPHP}>
-              ₱
+          <View>
+            <Text style={styles.payLabel}>PHP</Text>
+            <Text style={styles.payPhp}>
+              P
               {shift.earningsPHP.toLocaleString("en-US", {
                 minimumFractionDigits: 2,
               })}
             </Text>
           </View>
         </View>
-
-        {/* Conversion rate */}
-        <Text style={styles.rateText}>
-          @ 1 CAD = {shift.conversionRate} PHP
-        </Text>
       </View>
 
-      {/* Notes section */}
       {shift.notes && shift.notes.trim() !== "" && (
-        <View style={styles.notesContainer}>
-          <View style={styles.notesHeader}>
-            <Ionicons name="document-text-outline" size={16} color="#888" />
-            <Text style={styles.notesLabel}>Notes</Text>
-          </View>
+        <View style={styles.notesBlock}>
+          <Text style={styles.notesTitle}>Notes</Text>
           <Text style={styles.notesText}>{shift.notes}</Text>
         </View>
       )}
@@ -106,146 +119,148 @@ const ShiftCard = ({ shift, onEdit, onDelete }) => {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 16,
-    marginHorizontal: 16,
-    marginVertical: 8,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
+    backgroundColor: theme.bg,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: theme.border,
+    padding: 14,
+    marginBottom: 12,
+    shadowColor: "#12203A",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 3,
   },
-  header: {
+  headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    marginBottom: 12,
   },
-  titleContainer: {
+  titleWrap: {
     flex: 1,
     paddingRight: 10,
   },
   workTitle: {
     fontSize: 17,
     fontWeight: "700",
-    color: "#1F2937",
-    marginBottom: 6,
+    color: theme.ink,
   },
-  dateContainer: {
+  metaRow: {
+    marginTop: 4,
     flexDirection: "row",
     alignItems: "center",
+    gap: 6,
   },
-  dateText: {
+  metaText: {
     fontSize: 13,
-    fontWeight: "500",
-    color: "#6B7280",
-    marginLeft: 6,
+    color: theme.sub,
   },
   actions: {
     flexDirection: "row",
     gap: 8,
   },
   actionButton: {
-    padding: 8,
-    borderRadius: 8,
-    backgroundColor: "#F8F9FA",
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: "#F4F7FA",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  timeContainer: {
+  timeRow: {
+    marginTop: 12,
+    padding: 10,
+    borderRadius: 10,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F8F9FA",
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 12,
+    backgroundColor: "#F3EEF8",
+    gap: 8,
   },
   timeText: {
-    fontSize: 15,
-    color: "#636E72",
-    marginLeft: 8,
-    flex: 1,
-  },
-  hoursBadge: {
-    backgroundColor: "#6C5CE7",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  hoursText: {
-    color: "#FFFFFF",
-    fontSize: 13,
+    color: theme.ink,
+    fontSize: 14,
     fontWeight: "600",
   },
-  earningsContainer: {
-    backgroundColor: "#F0FFF4",
-    padding: 14,
+  breakdownWrap: {
+    marginTop: 10,
     borderRadius: 12,
+    backgroundColor: "#F8FAFD",
     borderWidth: 1,
-    borderColor: "#C6F6D5",
+    borderColor: theme.border,
+    padding: 10,
+    gap: 6,
   },
-  calculationRow: {
-    marginBottom: 10,
-    alignItems: "center",
-  },
-  calculationText: {
-    fontSize: 14,
-    color: "#718096",
-    fontStyle: "italic",
-  },
-  earningsRow: {
+  breakdownRow: {
     flexDirection: "row",
-    justifyContent: "space-around",
+    justifyContent: "space-between",
     alignItems: "center",
+  },
+  breakdownLabel: {
+    color: theme.sub,
+    fontSize: 13,
+  },
+  breakdownValue: {
+    color: theme.ink,
+    fontWeight: "600",
+    fontSize: 13,
+  },
+  adjustedHours: {
+    color: theme.accent,
+    fontWeight: "700",
+    fontSize: 13,
+  },
+  payWrap: {
+    marginTop: 12,
+    borderRadius: 12,
+    backgroundColor: "#F1FAF5",
+    borderWidth: 1,
+    borderColor: "#CDE9D9",
+    padding: 10,
+  },
+  formulaText: {
+    textAlign: "center",
+    color: theme.sub,
+    fontSize: 12,
     marginBottom: 8,
   },
-  earningsItem: {
-    alignItems: "center",
+  payRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
-  currencyLabel: {
-    fontSize: 12,
-    color: "#718096",
+  payLabel: {
+    color: theme.sub,
+    fontSize: 11,
     marginBottom: 2,
   },
-  earningsAmount: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: "#2F855A",
+  payCad: {
+    color: theme.success,
+    fontSize: 20,
+    fontWeight: "800",
   },
-  earningsAmountPHP: {
-    fontSize: 22,
-    fontWeight: "700",
-    color: "#D69E2E",
+  payPhp: {
+    color: theme.warning,
+    fontSize: 20,
+    fontWeight: "800",
+    textAlign: "right",
   },
-  rateText: {
-    fontSize: 11,
-    color: "#A0AEC0",
-    textAlign: "center",
-    marginTop: 4,
-  },
-  notesContainer: {
-    marginTop: 12,
-    backgroundColor: "#FFF9E6",
-    padding: 12,
+  notesBlock: {
+    marginTop: 10,
     borderRadius: 10,
-    borderLeftWidth: 3,
-    borderLeftColor: "#F6E05E",
+    backgroundColor: "#FFF9EC",
+    borderWidth: 1,
+    borderColor: "#FFE1A8",
+    padding: 10,
   },
-  notesHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 6,
-  },
-  notesLabel: {
+  notesTitle: {
     fontSize: 12,
-    color: "#888",
-    marginLeft: 6,
-    fontWeight: "500",
+    fontWeight: "700",
+    color: "#8A6112",
+    marginBottom: 4,
   },
   notesText: {
-    fontSize: 14,
-    color: "#4A5568",
-    lineHeight: 20,
+    color: theme.ink,
+    fontSize: 13,
+    lineHeight: 18,
   },
 });
 

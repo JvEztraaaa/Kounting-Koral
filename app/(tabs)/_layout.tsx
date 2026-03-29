@@ -8,15 +8,23 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: "#FF6B6B",
-        tabBarInactiveTintColor: "#A0AEC0",
+        tabBarActiveTintColor: "#967BB6",
+        tabBarInactiveTintColor: "#7D8798",
         headerShown: false,
         tabBarButton: HapticTab,
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: "700",
+          marginBottom: 2,
+        },
+        tabBarIconStyle: {
+          marginTop: 2,
+        },
         tabBarStyle: {
           backgroundColor: "#FFFFFF",
-          borderTopColor: "#E2E8F0",
-          height: 60,
-          paddingBottom: 8,
+          borderTopColor: "#E3E8EF",
+          height: 72,
+          paddingBottom: 10,
           paddingTop: 8,
         },
       }}

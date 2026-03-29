@@ -1,9 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
     Alert,
     RefreshControl,
-    SafeAreaView,
     ScrollView,
     StatusBar,
     StyleSheet,
@@ -11,6 +11,7 @@ import {
     TouchableOpacity,
     View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import AddShiftModal from "../../components/AddShiftModal";
 import EmptyState from "../../components/EmptyState";
 import FloatingActionButton from "../../components/FloatingActionButton";
@@ -30,6 +31,9 @@ type Shift = {
   startTime: string;
   endTime: string;
   totalHours: number;
+  adjustedHours?: number;
+  breakMinutes?: number;
+  originalHours?: number;
   hourlyRate: number;
   earningsUSD: number;
   earningsPHP: number;
@@ -45,6 +49,15 @@ type MonthGroup = {
   shifts: Shift[];
 };
 
+const colors = {
+  bg: "#F4F6F8",
+  card: "#FFFFFF",
+  ink: "#25324A",
+  subtext: "#6A758B",
+  border: "#E3E8EF",
+  accent: "#967BB6",
+};
+
 export default function HomeScreen() {
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [settings, setSettings] = useState(null);
@@ -55,13 +68,9 @@ export default function HomeScreen() {
   const [collapsedMonths, setCollapsedMonths] = useState<
     Record<string, boolean>
   >({});
-  const [viewMode, setViewMode] = useState("list");
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [loadedShifts, loadedSettings] = await Promise.all([
         getShifts(),
@@ -79,13 +88,19 @@ export default function HomeScreen() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData]),
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await loadData();
     setRefreshing(false);
-  }, []);
+  }, [loadData]);
 
   const handleAddPress = () => {
     setEditingShift(null);
@@ -105,7 +120,7 @@ export default function HomeScreen() {
   };
 
   const confirmDeletePress = (shiftId: string) => {
-    Alert.alert("Delete Shift", "Are you sure you want to delete this shift?", [
+    Alert.alert("Delete shift", "Are you sure you want to delete this shift?", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
@@ -120,20 +135,20 @@ export default function HomeScreen() {
       const updated = await updateShift(existingId, shiftData);
       if (updated) {
         setShifts((prev) => {
-          const newShifts = prev.map((s) =>
+          const next = prev.map((s) =>
             s.id === existingId ? (updated as Shift) : s,
           );
-          return newShifts.sort(
+          return next.sort(
             (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
           );
         });
       }
     } else {
-      const newShift = await addShift(shiftData);
-      if (newShift) {
+      const created = await addShift(shiftData);
+      if (created) {
         setShifts((prev) => {
-          const newShifts = [newShift as Shift, ...prev];
-          return newShifts.sort(
+          const next = [created as Shift, ...prev];
+          return next.sort(
             (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
           );
         });
@@ -163,9 +178,9 @@ export default function HomeScreen() {
         });
       }
 
-      const monthGroup = monthMap.get(monthKey);
-      if (monthGroup) {
-        monthGroup.shifts.push(shift);
+      const month = monthMap.get(monthKey);
+      if (month) {
+        month.shifts.push(shift);
       }
     });
 
@@ -193,28 +208,41 @@ export default function HomeScreen() {
     }));
   };
 
-  if (isLoading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>Loading...</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
+  const totalEarnings = useMemo(
+    () => shifts.reduce((sum, shift) => sum + (shift.earningsUSD || 0), 0),
+    [shifts],
+  );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8F9FA" />
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.bg} />
 
       <View style={styles.header}>
-        <View>
-          <Text style={styles.appTitle}>🐚 Kounting Koral</Text>
-          <Text style={styles.appSubtitle}>Proud of you always, Ica!</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>Kounting Koral</Text>
+          <Text style={styles.koralMark}>🪸</Text>
+        </View>
+        <Text style={styles.subtitle}>Proud of you always, Ica!</Text>
+
+        <View style={styles.headerStats}>
+          <View style={styles.headerStatCard}>
+            <Text style={styles.headerStatLabel}>Shifts</Text>
+            <Text style={styles.headerStatValue}>{shifts.length}</Text>
+          </View>
+          <View style={styles.headerStatCard}>
+            <Text style={styles.headerStatLabel}>Total CAD</Text>
+            <Text style={styles.headerStatValue}>
+              {formatCurrency(totalEarnings)}
+            </Text>
+          </View>
         </View>
       </View>
 
-      {shifts.length === 0 ? (
+      {isLoading ? (
+        <View style={styles.loadingWrap}>
+          <Text style={styles.loadingText}>Loading shifts...</Text>
+        </View>
+      ) : shifts.length === 0 ? (
         <EmptyState />
       ) : (
         <ScrollView
@@ -224,39 +252,37 @@ export default function HomeScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              colors={["#FF6B6B"]}
-              tintColor="#FF6B6B"
+              colors={[colors.accent]}
+              tintColor={colors.accent}
             />
           }
         >
           <View style={styles.controlsRow}>
-            <Text style={styles.shiftsTitle}>Your Shifts</Text>
+            <Text style={styles.sectionTitle}>Your Shifts</Text>
             <TouchableOpacity
-              style={styles.viewModeButton}
+              style={styles.toggleViewButton}
               onPress={() =>
                 setViewMode((prev) => (prev === "list" ? "grid" : "list"))
               }
             >
               <Ionicons
                 name={viewMode === "list" ? "grid-outline" : "list-outline"}
-                size={18}
-                color="#2D3436"
+                size={16}
+                color={colors.ink}
               />
-              <Text style={styles.viewModeText}>
-                {viewMode === "list" ? "Grid" : "List"} View
+              <Text style={styles.toggleViewText}>
+                {viewMode === "list" ? "Grid" : "List"}
               </Text>
             </TouchableOpacity>
           </View>
 
           {groupedShifts.map((monthGroup) => {
             const isCollapsed = collapsedMonths[monthGroup.key];
-
             return (
               <View key={monthGroup.key} style={styles.monthSection}>
                 <TouchableOpacity
                   onPress={() => toggleMonth(monthGroup.key)}
                   style={styles.monthHeader}
-                  activeOpacity={0.8}
                 >
                   <View>
                     <Text style={styles.monthTitle}>{monthGroup.label}</Text>
@@ -267,24 +293,26 @@ export default function HomeScreen() {
                   </View>
                   <Ionicons
                     name={isCollapsed ? "chevron-down" : "chevron-up"}
-                    size={20}
-                    color="#6B7280"
+                    size={18}
+                    color={colors.subtext}
                   />
                 </TouchableOpacity>
 
-                {!isCollapsed &&
-                  viewMode === "list" &&
-                  monthGroup.shifts.map((shift) => (
-                    <ShiftCard
-                      key={shift.id}
-                      shift={shift}
-                      onEdit={handleEditPress}
-                      onDelete={handleDeletePress}
-                    />
-                  ))}
+                {!isCollapsed && viewMode === "list" && (
+                  <View style={styles.listStack}>
+                    {monthGroup.shifts.map((shift) => (
+                      <ShiftCard
+                        key={shift.id}
+                        shift={shift}
+                        onEdit={handleEditPress}
+                        onDelete={handleDeletePress}
+                      />
+                    ))}
+                  </View>
+                )}
 
                 {!isCollapsed && viewMode === "grid" && (
-                  <View style={styles.gridContainer}>
+                  <View style={styles.gridWrap}>
                     {monthGroup.shifts.map((shift) => (
                       <View key={shift.id} style={styles.gridCard}>
                         <Text style={styles.gridWorkName} numberOfLines={1}>
@@ -299,8 +327,15 @@ export default function HomeScreen() {
                         <Text style={styles.gridHours}>
                           {shift.totalHours}h
                         </Text>
-                        <Text style={styles.gridEarnings}>
+                        <Text style={styles.gridPay}>
                           {formatCurrency(shift.earningsUSD)}
+                        </Text>
+                        <Text style={styles.gridPayPhp}>
+                          P
+                          {shift.earningsPHP.toLocaleString("en-US", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
                         </Text>
                         <View style={styles.gridActions}>
                           <TouchableOpacity
@@ -308,9 +343,9 @@ export default function HomeScreen() {
                             onPress={() => handleEditPress(shift)}
                           >
                             <Ionicons
-                              name="pencil-outline"
-                              size={16}
-                              color="#4ECDC4"
+                              name="create-outline"
+                              size={15}
+                              color={colors.accent}
                             />
                           </TouchableOpacity>
                           <TouchableOpacity
@@ -319,8 +354,8 @@ export default function HomeScreen() {
                           >
                             <Ionicons
                               name="trash-outline"
-                              size={16}
-                              color="#FF6B6B"
+                              size={15}
+                              color="#D72638"
                             />
                           </TouchableOpacity>
                         </View>
@@ -353,141 +388,178 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8F9FA",
+    backgroundColor: colors.bg,
   },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 28,
+    paddingHorizontal: 16,
+    paddingTop: 6,
     paddingBottom: 12,
-    backgroundColor: "#FFFFFF",
-    borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
   },
-  appTitle: {
-    fontSize: 26,
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  title: {
+    fontSize: 30,
     fontWeight: "800",
-    color: "#2D3436",
+    color: colors.ink,
     letterSpacing: -0.5,
   },
-  appSubtitle: {
-    fontSize: 14,
-    color: "#718096",
-    marginTop: 2,
+  koralMark: {
+    fontSize: 24,
   },
-  loadingContainer: {
+  subtitle: {
+    marginTop: 2,
+    fontSize: 14,
+    color: colors.subtext,
+  },
+  headerStats: {
+    marginTop: 12,
+    flexDirection: "row",
+    gap: 10,
+  },
+  headerStatCard: {
     flex: 1,
-    justifyContent: "center",
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    padding: 10,
+  },
+  headerStatLabel: {
+    color: colors.subtext,
+    fontSize: 12,
+    marginBottom: 3,
+  },
+  headerStatValue: {
+    color: colors.ink,
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  loadingWrap: {
+    flex: 1,
     alignItems: "center",
+    justifyContent: "center",
   },
   loadingText: {
-    fontSize: 16,
-    color: "#718096",
+    fontSize: 15,
+    color: colors.subtext,
+  },
+  listContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 130,
   },
   controlsRow: {
+    marginTop: 4,
+    marginBottom: 10,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 16,
-    marginBottom: 10,
-    marginHorizontal: 16,
   },
-  shiftsTitle: {
+  sectionTitle: {
     fontSize: 18,
     fontWeight: "700",
-    color: "#2D3436",
+    color: colors.ink,
   },
-  viewModeButton: {
+  toggleViewButton: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    backgroundColor: colors.card,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
   },
-  viewModeText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#2D3436",
+  toggleViewText: {
+    color: colors.ink,
+    fontSize: 12,
+    fontWeight: "700",
   },
   monthSection: {
-    marginBottom: 10,
+    marginBottom: 12,
   },
   monthHeader: {
-    marginHorizontal: 16,
-    marginBottom: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: colors.card,
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
   monthTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: "700",
-    color: "#2D3436",
+    color: colors.ink,
   },
   monthMeta: {
     marginTop: 2,
     fontSize: 12,
-    color: "#718096",
+    color: colors.subtext,
   },
-  gridContainer: {
+  listStack: {
+    marginTop: 10,
+  },
+  gridWrap: {
+    marginTop: 10,
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    marginHorizontal: 16,
+    gap: 10,
   },
   gridCard: {
     width: "48%",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
-    padding: 12,
-    marginBottom: 10,
-  },
-  gridDate: {
-    fontSize: 13,
-    color: "#718096",
-    marginBottom: 6,
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 10,
   },
   gridWorkName: {
     fontSize: 14,
     fontWeight: "700",
-    color: "#1F2937",
-    marginBottom: 4,
+    color: colors.ink,
+  },
+  gridDate: {
+    marginTop: 4,
+    fontSize: 12,
+    color: colors.subtext,
   },
   gridHours: {
-    fontSize: 20,
+    marginTop: 8,
+    fontSize: 19,
     fontWeight: "800",
-    color: "#2D3436",
+    color: colors.ink,
   },
-  gridEarnings: {
+  gridPay: {
     marginTop: 2,
     fontSize: 14,
+    color: "#1A7F52",
     fontWeight: "700",
-    color: "#2F855A",
+  },
+  gridPayPhp: {
+    marginTop: 2,
+    fontSize: 12,
+    color: "#A26D1A",
+    fontWeight: "700",
   },
   gridActions: {
-    marginTop: 10,
+    marginTop: 8,
     flexDirection: "row",
     justifyContent: "flex-end",
     gap: 8,
   },
   gridActionButton: {
-    paddingVertical: 4,
-    paddingHorizontal: 6,
-    borderRadius: 8,
-    backgroundColor: "#F8F9FA",
-  },
-  listContent: {
-    paddingBottom: 100,
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: "#F4F7FA",
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

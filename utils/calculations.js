@@ -1,4 +1,13 @@
 /**
+ * Round a value to 2 decimals for payroll-safe display math.
+ * @param {number} value
+ * @returns {number}
+ */
+const roundToTwo = (value) => {
+  return Math.round(value * 100) / 100;
+};
+
+/**
  * Calculate total hours between start and end time
  * @param {Date} startTime - Start time
  * @param {Date} endTime - End time
@@ -16,7 +25,36 @@ export const calculateHours = (startTime, endTime) => {
   }
 
   const hours = diffMs / (1000 * 60 * 60);
-  return Math.round(hours * 100) / 100; // Round to 2 decimal places
+  return roundToTwo(hours);
+};
+
+/**
+ * Convert break minutes into decimal hours.
+ * @param {number} breakMinutes
+ * @returns {number}
+ */
+export const convertBreakMinutesToHours = (breakMinutes = 0) => {
+  const safeMinutes = Number.isFinite(breakMinutes) ? breakMinutes : 0;
+  if (safeMinutes <= 0) {
+    return 0;
+  }
+
+  return roundToTwo(safeMinutes / 60);
+};
+
+/**
+ * Apply break-time deduction and clamp at 0.
+ * @param {number} totalWorkHours
+ * @param {number} breakMinutes
+ * @returns {number}
+ */
+export const calculateAdjustedWorkHours = (
+  totalWorkHours,
+  breakMinutes = 0,
+) => {
+  const safeHours = Number.isFinite(totalWorkHours) ? totalWorkHours : 0;
+  const breakHours = convertBreakMinutesToHours(breakMinutes);
+  return roundToTwo(Math.max(0, safeHours - breakHours));
 };
 
 /**
@@ -26,7 +64,7 @@ export const calculateHours = (startTime, endTime) => {
  * @returns {number} Total earnings in CAD
  */
 export const calculateEarnings = (hours, hourlyRate) => {
-  return Math.round(hours * hourlyRate * 100) / 100;
+  return roundToTwo(hours * hourlyRate);
 };
 
 /**
@@ -36,7 +74,7 @@ export const calculateEarnings = (hours, hourlyRate) => {
  * @returns {number} Amount in PHP
  */
 export const convertToPhp = (usd, rate = 43) => {
-  return Math.round(usd * rate * 100) / 100;
+  return roundToTwo(usd * rate);
 };
 
 /**
@@ -55,15 +93,7 @@ export const formatCurrency = (amount, currency = "C$") => {
  * @returns {object} Weekly summary
  */
 export const calculateWeeklySummary = (shifts) => {
-  const now = new Date();
-  const startOfWeek = new Date(now);
-  startOfWeek.setDate(now.getDate() - now.getDay());
-  startOfWeek.setHours(0, 0, 0, 0);
-
-  const weeklyShifts = shifts.filter((shift) => {
-    const shiftDate = new Date(shift.date);
-    return shiftDate >= startOfWeek;
-  });
+  const weeklyShifts = filterShiftsFromDate(shifts, getStartOfCurrentWeek());
 
   return calculateSummary(weeklyShifts);
 };
@@ -74,15 +104,45 @@ export const calculateWeeklySummary = (shifts) => {
  * @returns {object} Monthly summary
  */
 export const calculateMonthlySummary = (shifts) => {
-  const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-  const monthlyShifts = shifts.filter((shift) => {
-    const shiftDate = new Date(shift.date);
-    return shiftDate >= startOfMonth;
-  });
+  const monthlyShifts = filterShiftsFromDate(shifts, getStartOfCurrentMonth());
 
   return calculateSummary(monthlyShifts);
+};
+
+/**
+ * Start of current week (Monday-based).
+ * @returns {Date}
+ */
+export const getStartOfCurrentWeek = () => {
+  const now = new Date();
+  const startOfWeek = new Date(now);
+  const day = now.getDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  startOfWeek.setDate(now.getDate() + diffToMonday);
+  startOfWeek.setHours(0, 0, 0, 0);
+  return startOfWeek;
+};
+
+/**
+ * Start of current month.
+ * @returns {Date}
+ */
+export const getStartOfCurrentMonth = () => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), 1);
+};
+
+/**
+ * Filter shifts where date is on/after a starting date.
+ * @param {Array} shifts
+ * @param {Date} startDate
+ * @returns {Array}
+ */
+export const filterShiftsFromDate = (shifts, startDate) => {
+  return shifts.filter((shift) => {
+    const shiftDate = new Date(shift.date);
+    return shiftDate >= startDate;
+  });
 };
 
 /**
@@ -103,8 +163,8 @@ const calculateSummary = (shifts) => {
 
   return {
     shiftCount: shifts.length,
-    totalHours: Math.round(totalHours * 100) / 100,
-    totalEarningsUSD: Math.round(totalEarningsUSD * 100) / 100,
-    totalEarningsPHP: Math.round(totalEarningsPHP * 100) / 100,
+    totalHours: roundToTwo(totalHours),
+    totalEarningsUSD: roundToTwo(totalEarningsUSD),
+    totalEarningsPHP: roundToTwo(totalEarningsPHP),
   };
 };

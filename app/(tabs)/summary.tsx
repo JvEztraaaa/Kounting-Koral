@@ -1,23 +1,49 @@
-import React, { useCallback, useEffect, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
+import React, { useCallback, useMemo, useState } from "react";
 import {
     RefreshControl,
-    SafeAreaView,
     ScrollView,
     StatusBar,
     StyleSheet,
     Text,
     View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import InsightShiftCard from "../../components/InsightShiftCard";
 import SummaryCard from "../../components/SummaryCard";
 import { getShifts } from "../../storage/shiftStorage";
 import {
     calculateMonthlySummary,
     calculateWeeklySummary,
+    filterShiftsFromDate,
+    getStartOfCurrentMonth,
+    getStartOfCurrentWeek,
 } from "../../utils/calculations";
 
+const LAVENDER = "#967BB6";
+
+const formatMonthDay = (date: Date) => {
+  return date.toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+  });
+};
+
+const formatMonthLabel = (date: Date) => {
+  return date.toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
+};
+
 type Shift = {
+  id: string;
   date: string;
+  startTime: string;
+  endTime: string;
+  workName?: string;
   totalHours: number;
+  breakMinutes?: number;
   earningsUSD: number;
   earningsPHP: number;
 };
@@ -26,12 +52,11 @@ export default function SummaryScreen() {
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [expandedSection, setExpandedSection] = useState<
+    "week" | "month" | null
+  >(null);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const loadedShifts = await getShifts();
       const sortedShifts = (loadedShifts as Shift[]).sort(
@@ -43,34 +68,64 @@ export default function SummaryScreen() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData]),
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await loadData();
     setRefreshing(false);
+  }, [loadData]);
+
+  const weeklySummary = useMemo(() => calculateWeeklySummary(shifts), [shifts]);
+  const monthlySummary = useMemo(
+    () => calculateMonthlySummary(shifts),
+    [shifts],
+  );
+
+  const weeklyShifts = useMemo(
+    () => filterShiftsFromDate(shifts, getStartOfCurrentWeek()),
+    [shifts],
+  );
+  const monthlyShifts = useMemo(
+    () => filterShiftsFromDate(shifts, getStartOfCurrentMonth()),
+    [shifts],
+  );
+
+  const detailShifts =
+    expandedSection === "week" ? weeklyShifts : monthlyShifts;
+
+  const weekCoverageLabel = useMemo(() => {
+    const weekStart = getStartOfCurrentWeek();
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekStart.getDate() + 6);
+    return `${formatMonthDay(weekStart)} - ${formatMonthDay(weekEnd)}`;
   }, []);
 
-  const weeklySummary = calculateWeeklySummary(shifts);
-  const monthlySummary = calculateMonthlySummary(shifts);
-
-  if (isLoading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loadingContainer}>
-          <Text style={styles.loadingText}>Loading...</Text>
-        </View>
-      </SafeAreaView>
+  const monthCoverageLabel = useMemo(() => {
+    const monthStart = getStartOfCurrentMonth();
+    const monthEnd = new Date(
+      monthStart.getFullYear(),
+      monthStart.getMonth() + 1,
+      0,
     );
-  }
+    return `${formatMonthLabel(monthStart)} (${formatMonthDay(monthStart)} - ${formatMonthDay(monthEnd)})`;
+  }, []);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8F9FA" />
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F4F6F8" />
 
       <View style={styles.header}>
         <Text style={styles.title}>Insights</Text>
-        <Text style={styles.subtitle}>Your weekly and monthly progress</Text>
+        <Text style={styles.subtitle}>
+          Tap a card to see its included shifts
+        </Text>
       </View>
 
       <ScrollView
@@ -80,23 +135,70 @@ export default function SummaryScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={["#FF6B6B"]}
-            tintColor="#FF6B6B"
+            colors={[LAVENDER]}
+            tintColor={LAVENDER}
           />
         }
       >
         <SummaryCard
           title="This Week"
+          subtitle={weekCoverageLabel}
           summary={weeklySummary}
           icon="calendar-outline"
-          color="#6C5CE7"
+          color={LAVENDER}
+          isActive={expandedSection === "week"}
+          onPress={() =>
+            setExpandedSection((prev) => (prev === "week" ? null : "week"))
+          }
         />
+
+        {expandedSection === "week" && (
+          <View style={styles.detailSection}>
+            <Text style={styles.detailTitle}>Shifts Included This Week</Text>
+            {weeklyShifts.length === 0 ? (
+              <Text style={styles.emptyText}>
+                No shifts logged for this week yet.
+              </Text>
+            ) : (
+              weeklyShifts.map((shift) => (
+                <InsightShiftCard key={shift.id} shift={shift} />
+              ))
+            )}
+          </View>
+        )}
+
         <SummaryCard
           title="This Month"
+          subtitle={monthCoverageLabel}
           summary={monthlySummary}
-          icon="calendar"
-          color="#00B894"
+          icon="stats-chart-outline"
+          color={LAVENDER}
+          isActive={expandedSection === "month"}
+          onPress={() =>
+            setExpandedSection((prev) => (prev === "month" ? null : "month"))
+          }
         />
+
+        {expandedSection === "month" && (
+          <View style={styles.detailSection}>
+            <Text style={styles.detailTitle}>Shifts Included This Month</Text>
+            {monthlyShifts.length === 0 ? (
+              <Text style={styles.emptyText}>
+                No shifts logged for this month yet.
+              </Text>
+            ) : (
+              monthlyShifts.map((shift) => (
+                <InsightShiftCard key={shift.id} shift={shift} />
+              ))
+            )}
+          </View>
+        )}
+
+        {!isLoading && expandedSection && detailShifts.length > 0 && (
+          <Text style={styles.hintText}>
+            Tap the card again to collapse details.
+          </Text>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -105,37 +207,52 @@ export default function SummaryScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8F9FA",
+    backgroundColor: "#F4F6F8",
   },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 28,
+    paddingHorizontal: 18,
+    paddingTop: 8,
     paddingBottom: 12,
-    backgroundColor: "#FFFFFF",
-    borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
   },
   title: {
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: "800",
-    color: "#2D3436",
+    color: "#25324A",
+    letterSpacing: -0.4,
   },
   subtitle: {
-    fontSize: 14,
-    color: "#718096",
     marginTop: 2,
+    fontSize: 14,
+    color: "#6A758B",
   },
   content: {
-    paddingTop: 10,
-    paddingBottom: 24,
+    paddingHorizontal: 16,
+    paddingBottom: 120,
   },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
+  detailSection: {
+    marginBottom: 10,
+    marginTop: -2,
+    padding: 10,
+    borderRadius: 14,
+    backgroundColor: "#EFF3F9",
+    borderWidth: 1,
+    borderColor: "#DEE5EE",
   },
-  loadingText: {
-    fontSize: 16,
-    color: "#718096",
+  detailTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#25324A",
+    marginBottom: 8,
+  },
+  emptyText: {
+    fontSize: 13,
+    color: "#6A758B",
+    paddingVertical: 6,
+  },
+  hintText: {
+    marginTop: 4,
+    textAlign: "center",
+    color: "#6A758B",
+    fontSize: 12,
   },
 });

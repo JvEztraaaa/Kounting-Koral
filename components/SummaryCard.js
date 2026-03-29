@@ -1,123 +1,142 @@
 import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { formatCurrency } from "../utils/calculations";
 
-const SummaryCard = ({ title, summary, icon, color }) => {
+const SummaryCard = ({
+  title,
+  summary,
+  icon,
+  color,
+  subtitle,
+  isActive,
+  onPress,
+}) => {
   return (
-    <View style={[styles.card, { borderLeftColor: color }]}>
+    <TouchableOpacity
+      activeOpacity={0.88}
+      onPress={onPress}
+      style={[
+        styles.card,
+        { borderColor: color },
+        isActive && { backgroundColor: "#F6F1FB" },
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={`${title} summary card`}
+    >
       <View style={styles.header}>
-        <Ionicons name={icon} size={22} color={color} />
-        <Text style={styles.title}>{title}</Text>
+        <View style={styles.titleWrap}>
+          <View style={styles.iconTitleRow}>
+            <Ionicons name={icon} size={20} color={color} />
+            <Text style={styles.title}>{title}</Text>
+          </View>
+          <Text style={styles.subtitle}>{subtitle}</Text>
+        </View>
+        <Ionicons
+          name={isActive ? "chevron-up" : "chevron-down"}
+          size={18}
+          color="#6A758B"
+        />
       </View>
 
-      <View style={styles.statsContainer}>
-        <View style={styles.statItem}>
+      <View style={styles.statsRow}>
+        <View style={styles.statCell}>
           <Text style={styles.statValue}>{summary.shiftCount}</Text>
           <Text style={styles.statLabel}>Shifts</Text>
         </View>
-
-        <View style={styles.divider} />
-
-        <View style={styles.statItem}>
+        <View style={styles.statCell}>
           <Text style={styles.statValue}>{summary.totalHours}</Text>
           <Text style={styles.statLabel}>Hours</Text>
         </View>
-
-        <View style={styles.divider} />
-
-        <View style={styles.statItem}>
-          <Text style={[styles.statValue, styles.earningsValue]}>
+        <View style={styles.statCell}>
+          <Text style={[styles.statValue, styles.valueEarnings]}>
             {formatCurrency(summary.totalEarningsUSD)}
           </Text>
           <Text style={styles.statLabel}>CAD</Text>
         </View>
       </View>
 
-      <View style={styles.phpContainer}>
-        <Text style={styles.phpLabel}>Total in PHP:</Text>
-        <Text style={styles.phpValue}>
-          ₱
-          {summary.totalEarningsPHP.toLocaleString("en-US", {
-            minimumFractionDigits: 2,
-          })}
-        </Text>
-      </View>
-    </View>
+      <Text style={styles.phpText}>
+        PHP total: P
+        {summary.totalEarningsPHP.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+        })}
+      </Text>
+    </TouchableOpacity>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 16,
-    marginHorizontal: 16,
-    marginVertical: 6,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 10,
+    shadowColor: "#10203A",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
     elevation: 3,
-    borderLeftWidth: 4,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 14,
+    justifyContent: "space-between",
+  },
+  titleWrap: {
+    flex: 1,
+    paddingRight: 10,
+  },
+  iconTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   title: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: "#2D3436",
-    marginLeft: 8,
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#25324A",
   },
-  statsContainer: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-    backgroundColor: "#F8F9FA",
+  subtitle: {
+    marginTop: 3,
+    fontSize: 12,
+    color: "#6A758B",
+  },
+  statsRow: {
+    marginTop: 12,
     borderRadius: 12,
-    padding: 14,
+    backgroundColor: "#F7F9FC",
+    borderWidth: 1,
+    borderColor: "#E3E8EF",
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
-  statItem: {
+  statCell: {
     alignItems: "center",
     flex: 1,
   },
   statValue: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: "700",
-    color: "#2D3436",
+    color: "#25324A",
   },
-  earningsValue: {
-    color: "#2F855A",
+  valueEarnings: {
+    color: "#1A7F52",
+    fontSize: 16,
   },
   statLabel: {
+    marginTop: 3,
     fontSize: 12,
-    color: "#718096",
-    marginTop: 2,
+    color: "#6A758B",
   },
-  divider: {
-    width: 1,
-    height: 30,
-    backgroundColor: "#E2E8F0",
-  },
-  phpContainer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: "#E2E8F0",
-  },
-  phpLabel: {
-    fontSize: 14,
-    color: "#718096",
-  },
-  phpValue: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#D69E2E",
+  phpText: {
+    marginTop: 10,
+    textAlign: "right",
+    fontSize: 13,
+    color: "#A26D1A",
+    fontWeight: "600",
   },
 });
 
